@@ -46,8 +46,13 @@ def list_orders():
 @bp.get("/orders/<int:order_id>")
 @login_required
 def get_order(order_id):
+    # Scenario 03 (A01 Broken Access Control, IDOR): this looks up the order by
+    # its id alone and never checks that it belongs to the logged-in user, so
+    # any authenticated customer can read any order by changing the id. The
+    # ownership check (AND user_id = g.user["id"]) is intentionally missing.
+    # See docs/scenarios/03-order-idor.en.md for how this would be fixed.
     db = get_db()
-    order = db.execute("SELECT * FROM orders WHERE id = ? AND user_id = ?", (order_id, g.user["id"])).fetchone()
+    order = db.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     if order is None:
         raise ApiError("not_found", 404)
     items = db.execute(

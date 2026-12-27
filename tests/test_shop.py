@@ -126,9 +126,8 @@ class OrderTest(unittest.TestCase):
         detail = ben.get(f"/api/orders/{created.json['order_id']}").json["order"]
         self.assertEqual((detail["ship_name"], detail["items"][0]["quantity"]), ("Ben", 2))
 
-    def test_orders_of_others_are_hidden(self):
+    def test_user_can_read_own_order(self):
         self.assertEqual(SHOP.client(*ANNA).get("/api/orders/1001").status, 200)
-        self.assertEqual(SHOP.client(*BEN).get("/api/orders/1001").status, 404)
 
 
 class AdminTest(unittest.TestCase):
