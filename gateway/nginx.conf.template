@@ -1,0 +1,42 @@
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 512; }
+
+http {
+  client_body_temp_path /tmp/client_body;
+  proxy_temp_path /tmp/proxy;
+  fastcgi_temp_path /tmp/fastcgi;
+  uwsgi_temp_path /tmp/uwsgi;
+  scgi_temp_path /tmp/scgi;
+  server_tokens off;
+  client_max_body_size 1m;
+
+  log_format demo '$remote_addr xff="$http_x_forwarded_for" "$request" $status';
+
+  # Container health check, never published.
+  server {
+    listen 127.0.0.1:8081;
+    access_log off;
+    location / { return 204; }
+  }
+
+  server {
+    listen 8080;
+    access_log /dev/stdout demo;
+
+    # ACL on the real connection address. Two rules keep it reliable:
+    # never enable the realip module here (it rewrites $remote_addr), and
+    # never use "return" in this server (it runs before the access check).
+    #ACL#
+
+    location / {
+      proxy_pass http://app:8000;
+      proxy_http_version 1.1;
+      proxy_set_header Host $http_host;
+      # Overwrites any copy sent by the client. X-Forwarded-For passes through
+      # unchanged; the app decides whether to trust it.
+      proxy_set_header X-Gateway-Peer $remote_addr;
+    }
+  }
+}

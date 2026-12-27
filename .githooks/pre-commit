@@ -1,0 +1,17 @@
+#!/bin/sh
+# Blocks commits with a wrong author email, secrets or local addresses.
+set -eu
+for role in AUTHOR COMMITTER; do
+  case "$(git var "GIT_${role}_IDENT")" in
+    *"@users.noreply.github.com>"*) ;;
+    *) echo "pre-commit: $role email is not a GitHub noreply address" >&2; exit 1 ;;
+  esac
+done
+gitleaks protect --staged --redact --no-banner
+for ip in $(hostname -I); do
+  case "$ip" in *:*) continue ;; esac
+  if git diff --cached | grep '^+' | grep -qF "${ip%.*}."; then
+    echo "pre-commit: staged changes contain an address from a local network" >&2
+    exit 1
+  fi
+done

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Control script for the lampenladen demo shop. Standard library only."""
+
+import ipaddress
+import os
+import pathlib
+import socket
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent
+PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+DEFAULTS = {
+    "LISTEN_ADDR": "127.0.0.1",
+    "LISTEN_PORT": "8080",
+    "ACL_ENABLED": "false",
+    "ACL_ALLOW": "",
+    "TRUSTED_WAF_ADDRS": "",
+}
+
+
+class ConfigError(Exception):
+    pass
+
+
+def load_settings():
+    """Defaults, then .env, then the environment (same precedence as Compose)."""
+    settings = dict(DEFAULTS)
+    env_file = ROOT / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                if key.strip() in DEFAULTS:
+                    settings[key.strip()] = value.strip().strip("\"'")
+    settings.update({k: os.environ[k] for k in DEFAULTS if k in os.environ})
+    return {k: v or DEFAULTS[k] for k, v in settings.items()}
+
+
+def check_networks(name, value):
+    entries = [e.strip() for e in value.split(",") if e.strip()]
+    for entry in entries:
+        try:
+            ipaddress.IPv4Network(entry, strict=False)
+        except ValueError:
+            raise ConfigError(f"{name}: {entry!r} is not an IPv4 address or network")
+    return entries
+
+
+def validate(settings):
+    """Raise ConfigError for unsafe settings, return a list of warnings."""
+    try:
+        address = ipaddress.IPv4Address(settings["LISTEN_ADDR"])
+    except ValueError:
+        raise ConfigError("LISTEN_ADDR is not an IPv4 address")
+    loopback = str(address) == "127.0.0.1"
+    if not loopback and not any(address in n for n in PRIVATE):
+        raise ConfigError("LISTEN_ADDR must be 127.0.0.1 or a private (RFC1918) address of this VM")
+    with socket.socket() as probe:
+        try:
+            probe.bind((str(address), 0))
+        except OSError:
+            raise ConfigError("LISTEN_ADDR does not belong to this VM")
+    if not settings["LISTEN_PORT"].isdigit() or not 1024 <= int(settings["LISTEN_PORT"]) <= 65535:
+        raise ConfigError("LISTEN_PORT must be between 1024 and 65535")
+    if settings["ACL_ENABLED"] not in ("true", "false"):
+        raise ConfigError("ACL_ENABLED must be true or false")
+    check_networks("ACL_ALLOW", settings["ACL_ALLOW"])
+    waf = check_networks("TRUSTED_WAF_ADDRS", settings["TRUSTED_WAF_ADDRS"])
+
+    warnings = []
+    if not loopback and settings["ACL_ENABLED"] == "false":
+        warnings.append(
+            "This intentionally vulnerable shop is reachable from the network and the ACL is OFF.\n"
+            "Anyone who can reach this address can attack it. Set ACL_ENABLED=true to restrict access."
+        )
+    if not loopback and not waf:
+        warnings.append(
+            "TRUSTED_WAF_ADDRS is empty, so X-Forwarded-For is ignored.\n"
+            "Behind a WAF, all visitors would share one rate limit."
+        )
+    return warnings
+
+
+def compose(*args, settings):
+    return subprocess.run(["docker", "compose", *args], cwd=ROOT, env={**os.environ, **settings}).returncode
+
+
+def print_warning(text):
+    line = "!" * 78
+    print(f"\n{line}\nWARNING: {text}\n{line}\n", file=sys.stderr)
+
+
+def main(argv):
+    command = argv[0] if len(argv) == 1 else ""
+    if command == "test":
+        return subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT).returncode
+    if command not in ("up", "down"):
+        print("usage: ./lampenladen up | down | test", file=sys.stderr)
+        return 2
+    settings = load_settings()
+    if command == "down":
+        return compose("down", settings=settings)
+    warnings = validate(settings)
+    code = compose("up", "--build", "--detach", "--wait", settings=settings)
+    if code == 0:
+        print(f"\nlampenladen is running: http://{settings['LISTEN_ADDR']}:{settings['LISTEN_PORT']}/")
+        for text in warnings:
+            print_warning(text)
+    return code
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except ConfigError as error:
+        sys.exit(f"ERROR: {error}")

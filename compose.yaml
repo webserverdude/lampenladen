@@ -1,0 +1,66 @@
+# Start with ./lampenladen up, which validates the settings first.
+name: lampenladen
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=32m,mode=1777"]
+  mem_limit: 256m
+  pids_limit: 100
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: "2"}
+
+# "isolated": the host has no address on these networks, so containers can
+# reach neither the host nor anything behind it.
+x-isolated: &isolated
+  internal: true
+  driver_opts:
+    com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+services:
+  gateway:
+    <<: *hardening
+    build: ./gateway
+    image: lampenladen-gateway:local
+    environment:
+      LISTEN_ADDR: ${LISTEN_ADDR:-127.0.0.1}
+      ACL_ENABLED: ${ACL_ENABLED:-false}
+      ACL_ALLOW: ${ACL_ALLOW:-}
+    ports: ["${LISTEN_ADDR:-127.0.0.1}:${LISTEN_PORT:-8080}:8080"]
+    networks: [edge, front]
+    depends_on:
+      app: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 30s
+      timeout: 3s
+      start_period: 20s
+      start_interval: 1s
+
+  app:
+    <<: *hardening
+    build: ./app
+    image: lampenladen-app:local
+    environment:
+      TRUSTED_WAF_ADDRS: ${TRUSTED_WAF_ADDRS:-}
+    networks: [front, back]
+    depends_on: [mock-internal]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+
+  mock-internal:
+    <<: *hardening
+    build: ./mock
+    image: lampenladen-mock:local
+    networks: [back]
+
+networks:
+  edge: {}
+  front: *isolated
+  back: *isolated
