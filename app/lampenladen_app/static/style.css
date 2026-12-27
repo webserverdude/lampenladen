@@ -26,6 +26,8 @@ h2 { margin: 2.5rem 0 0.5rem; }
 .top nav a { text-decoration: none; }
 .top nav a:hover { text-decoration: underline; }
 .count { display: inline-block; min-width: 1.5em; margin-left: 0.35rem; padding: 0 0.35em; border-radius: 1em; background: var(--light); color: var(--ink); font-size: 0.85rem; text-align: center; }
+/* Stays at the right edge when the navigation wraps on narrow windows. */
+.top nav .danger { margin-left: auto; white-space: nowrap; }
 .languages button { padding: 0.2rem 0.45rem; background: none; color: inherit; font-weight: 400; opacity: 0.75; }
 .languages button[aria-pressed="true"] { font-weight: 700; opacity: 1; text-decoration: underline; text-underline-offset: 0.3em; }
 
@@ -72,6 +74,8 @@ button, .button { display: inline-block; justify-self: start; padding: 0.6rem 1.
 button:hover, .button:hover { background: #2c454c; }
 button:disabled { opacity: 0.55; cursor: default; }
 button.secondary { background: var(--light); color: var(--ink); }
+button.danger { background: #c9301c; color: #fff; }
+button.danger:hover { background: #a92615; }
 button.quiet { padding: 0.2rem 0; background: none; color: inherit; font-weight: 400; text-decoration: underline; text-underline-offset: 0.2em; }
 .inline { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1.25rem; }
 

@@ -382,18 +382,13 @@ views.Account = {
         changed.value = true;
       });
     };
-    const logout = () => profileAction.run(async () => {
-      await api("/logout", { method: "POST", body: {} });
-      store.user = null;
-      go("/");
-    });
-    return { profile, passwords, saved, changed, save, changePassword, logout, t, store,
+    return { profile, passwords, saved, changed, save, changePassword, t, store,
       profileState: profileAction.state, passwordState: passwordAction.state };
   },
   template: `
     <section class="narrow">
       <h1>{{ t("account.title") }}</h1>
-      <p>{{ store.user.email }} <button type="button" class="quiet" @click="logout">{{ t("login.logout") }}</button></p>
+      <p>{{ store.user.email }}</p>
       <form @submit.prevent="save">
         <label>{{ t("field.name") }} <input v-model="profile.name" required maxlength="200" autocomplete="off"></label>
         <label>{{ t("field.address") }} <input v-model="profile.address" maxlength="300" autocomplete="off"></label>

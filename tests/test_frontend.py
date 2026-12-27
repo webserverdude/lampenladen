@@ -55,6 +55,13 @@ class FrontendTest(unittest.TestCase):
             parser.feed(template)
             self.assertEqual(parser.open, [], template[:80])
 
+    def test_logout_is_last_in_header_and_only_when_logged_in(self):
+        self.assertEqual(SCRIPTS.count('@click="logout"'), 1)
+        header = re.search(r'<header class="top">.*?</header>', SCRIPTS, re.S).group()
+        last = header[header.rindex("<button"):]
+        self.assertIn('v-if="store.user"', last)
+        self.assertRegex(last, r't\("login\.logout"\) }}</button>\s*</nav>\s*</header>$')
+
     def test_nothing_is_loaded_from_elsewhere(self):
         own = SCRIPTS + (STATIC / "index.html").read_text() + (STATIC / "style.css").read_text()
         self.assertEqual(re.findall(r"""(?:src|href)=["']https?:|url\(|@import""", own), [])

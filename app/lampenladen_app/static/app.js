@@ -17,6 +17,7 @@ const routes = [
 ];
 
 const App = {
+  components: { FormError },
   setup() {
     const search = ref("");
     const page = computed(() => {
@@ -33,13 +34,22 @@ const App = {
     watch(page, (value) => {
       if (value.next) location.replace("#/login?next=" + encodeURIComponent(value.next));
     }, { immediate: true });
-    watch(() => store.route, (route) => { search.value = route.query.get("q") || ""; }, { immediate: true });
+    const { state: logoutState, run } = useAction();
+    watch(() => store.route, (route) => {
+      search.value = route.query.get("q") || "";
+      logoutState.error = "";
+    }, { immediate: true });
+    const logout = () => run(async () => {
+      await api("/logout", { method: "POST", body: {} });
+      store.user = null;
+      go("/");
+    });
     const cartCount = computed(() => store.cart.reduce((sum, i) => sum + i.quantity, 0));
     const submitSearch = () => {
       const q = search.value.trim();
       go(q ? "/?q=" + encodeURIComponent(q) : "/");
     };
-    return { search, page, cartCount, submitSearch, setLanguage, t, store };
+    return { search, page, cartCount, submitSearch, logout, logoutState, setLanguage, t, store };
   },
   template: `
     <p class="banner">{{ t("banner") }}</p>
@@ -60,9 +70,10 @@ const App = {
         <span class="languages" role="group" :aria-label="t('nav.language')">
           <button v-for="l in ['en', 'de']" :key="l" type="button" :lang="l" :aria-pressed="store.lang === l ? 'true' : 'false'" @click="setLanguage(l)">{{ l.toUpperCase() }}</button>
         </span>
+        <button v-if="store.user" type="button" class="danger" :disabled="logoutState.busy" @click="logout">{{ t("login.logout") }}</button>
       </nav>
     </header>
-    <main><component :is="page.view" :key="page.key" v-bind="page.props"></component></main>`,
+    <main><form-error :code="logoutState.error"></form-error><component :is="page.view" :key="page.key" v-bind="page.props"></component></main>`,
 };
 
 async function start() {
