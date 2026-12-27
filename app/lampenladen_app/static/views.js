@@ -91,7 +91,27 @@ const PriceTable = {
     </dl>`,
 };
 
-const shared = { FormError, LampArt, PriceTable };
+// Scenario 02 (A05 DOM XSS): the search results heading is built by pasting the
+// search term into a Vue component template, which Vue compiles at runtime
+// (client-side template injection). The term is therefore evaluated as a Vue
+// expression, not shown as text, so a term such as
+//   {{$emit.constructor("...code...")()}}
+// runs in the visitor's browser. The term comes from location.hash (see
+// readRoute in store.js), so it never reaches the server and a WAF cannot see
+// it. This is the intentional, always-on weakness. The content security policy
+// allows 'unsafe-eval' because Vue needs it, which is also what lets the
+// compiled expression run. See docs/scenarios/02-dom-xss.en.md for the fix.
+const SearchHeading = {
+  props: ["label", "query"],
+  computed: {
+    heading() {
+      return { template: `<h1 class="search-heading">${this.label} “${this.query}”</h1>` };
+    },
+  },
+  template: `<component :is="heading"></component>`,
+};
+
+const shared = { FormError, LampArt, PriceTable, SearchHeading };
 
 views.Shop = {
   components: shared,
@@ -111,7 +131,7 @@ views.Shop = {
   },
   template: `
     <section>
-      <header v-if="query" class="intro"><h1>{{ t("search.results") }} “{{ query }}”</h1></header>
+      <header v-if="query" class="intro"><search-heading :label="t('search.results')" :query="query"></search-heading></header>
       <header v-else class="intro"><h1>{{ t("home.title") }}</h1><p>{{ t("home.text") }}</p></header>
       <nav v-if="!query" class="filters" :aria-label="t('nav.shop')">
         <a v-for="c in categories" :key="c" :href="c ? '#/?category=' + c : '#/'" :aria-current="c === category ? 'true' : null">{{ t("category." + (c || "all")) }}</a>

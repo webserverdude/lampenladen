@@ -39,7 +39,9 @@ def create_app():
         response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "same-origin"
-        if request.path.startswith("/api/") and not request.path.startswith("/api/images/"):
+        # No-store for the app shell, the SPA assets and the API, so a rebuilt
+        # frontend is always fetched fresh. Product images may be cached.
+        if not request.path.startswith("/api/images/"):
             response.headers["Cache-Control"] = "no-store"
         if request.path != "/api/health":
             print(f"client={g.client_address} {request.method} {request.path!r} {response.status_code}", flush=True)
