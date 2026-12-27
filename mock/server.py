@@ -1,14 +1,30 @@
-"""Mock internal service: supplier images. The only target SSRF can reach.
+"""Mock internal service, the only target SSRF can reach.
+
+It plays two roles on one container:
+- as images.supplier.test it serves legitimate supplier product images;
+- under any other host (e.g. its service name mock-internal) it is an internal
+  inventory API that must never be exposed outside the private network, holding
+  obviously fake secrets. Scenario 04's SSRF reaches this second role.
 
 Everything here is fake. Images are drawn in code, so no files are needed.
 """
 
+import json
 import struct
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 SIZE = 320
 LAMPS = {"/copper.png": (201, 111, 74), "/moss.png": (96, 128, 88), "/night.png": (52, 78, 120)}
+
+# Deliberately fake internal data. None of this is a real credential.
+INTERNAL_SECRETS = json.dumps({
+    "service": "internal-inventory-api",
+    "warning": "INTERNAL ONLY - never expose this service outside the private network",
+    "api_key": "demo-internal-key-NOT-REAL-0000",
+    "db_dsn": "postgresql://demo:demo-not-real@inventory.internal.invalid:5432/inventory",
+    "admin_contact": "ops@lampenladen.invalid",
+}, indent=2).encode()
 
 
 def draw_lamp(colour):
@@ -42,11 +58,15 @@ IMAGES = {path: draw_lamp(colour) for path, colour in LAMPS.items()}
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         host = self.headers.get("Host", "").split(":")[0]
-        image = IMAGES.get(self.path) if host == "images.supplier.test" else None
-        if image:
-            self.reply(200, "image/png", image)
+        if host == "images.supplier.test":
+            image = IMAGES.get(self.path)
+            if image:
+                self.reply(200, "image/png", image)
+            else:
+                self.reply(404, "text/plain", b"not found\n")
         else:
-            self.reply(404, "text/plain", b"not found\n")
+            # Reached as the internal inventory service (e.g. http://mock-internal/).
+            self.reply(200, "application/json", INTERNAL_SECRETS)
 
     def reply(self, status, content_type, body):
         self.send_response(status)

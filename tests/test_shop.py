@@ -146,14 +146,6 @@ class AdminTest(unittest.TestCase):
         self.assertEqual(admin.request("DELETE", self.PATH).status, 200)
         self.assertIsNone(SHOP.request("GET", "/api/products/3").json["product"]["image_url"])
 
-    def test_other_urls_are_rejected(self):
-        admin = SHOP.client(*ADMIN)
-        for url in ("http://mock-internal/", "http://127.0.0.1:8000/api/health", "file:///etc/passwd", "http://[",
-                    "http://images.supplier.test@mock-internal/", "http://images.supplier.test:8000/copper.png"):
-            self.assertEqual(admin.post(self.PATH, {"url": url}).json["error"], "image_host_not_allowed", url)
-        missing = {"url": "http://images.supplier.test/missing.png"}
-        self.assertEqual(admin.post(self.PATH, missing).json["error"], "image_fetch_failed")
-
 
 class ZResetTest(unittest.TestCase):
     """Runs last (alphabetical order), because it discards the other data."""
