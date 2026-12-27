@@ -5,7 +5,6 @@
 | | |
 |---|---|
 | OWASP | A05:2025 Injection |
-| Schalter | `SCENARIO_A05_SQLI` = `vulnerable` \| `fixed` |
 | Exploit | `scenarios/01_sql_injection.sh` |
 | Einstiegspunkt | `GET /api/products?q=` |
 
@@ -23,13 +22,12 @@ Werte auf und setzt die gestohlene E-Mail und den Passwort-Hash dorthin, wo der
 Shop sonst Produktname und Beschreibung anzeigt.
 
 ### Stelle im Code
-- `app/lampenladen_app/catalog.py`, `search_vulnerable()` — der Begriff wird in
-  die `WHERE`-Klausel einkonkateniert.
-- Zum Vergleich `search_fixed()` in derselben Datei, die den Begriff als
-  Parameter bindet.
+- `app/lampenladen_app/catalog.py`, `search_products()` — der Begriff wird in
+  die `WHERE`-Klausel einkonkateniert. Das ist der einzige Suchpfad; der Shop
+  ist bewusst dauerhaft verwundbar.
 
 ### Exploit
-Mit laufender verwundbarer Variante:
+Mit laufendem Shop:
 
 ```
 scenarios/01_sql_injection.sh
@@ -51,17 +49,15 @@ UNION SELECT id, 'x', 'x', 0, 'leak', email, email, password_hash, password_hash
 Eine einfachere, boolesche Form `x%' OR '1'='1' --` liefert den gesamten Katalog
 und zeigt dieselbe Schwachstelle ohne UNION.
 
-### Behebung
-SQL niemals durch Zeichenkettenverkettung bauen. Jeden Wert als Parameter
-binden, wie in `search_fixed()`, damit die Datenbank den Begriff nur als Daten
-behandelt. Die `LIKE`-Platzhalter `%` und `_` werden dort zusätzlich maskiert,
-damit niemand die Treffer ausweiten kann. Die behobene Variante einschalten:
-
-```
-SCENARIO_A05_SQLI=fixed
-```
-
-und den Exploit erneut ausführen — er findet nichts mehr. Ein ORM oder
+### Wie es behoben würde
+Diese Demo lässt die Schwachstelle bewusst bestehen, der Code wird also nicht
+geändert. In einer echten Anwendung lautet die Behebung: SQL niemals durch
+Zeichenkettenverkettung bauen. Jeder Wert wird als Parameter gebunden (ein
+Platzhalter wie `?`, der Wert getrennt übergeben), damit die Datenbank den
+Suchbegriff nur als Daten behandelt und nie als Teil der Anweisung — das
+einfache Anführungszeichen einer Payload trifft dann auf ein wörtliches
+Anführungszeichen und findet nichts. Die `LIKE`-Platzhalter `%` und `_` werden
+zusätzlich maskiert, damit niemand die Treffer ausweiten kann. Ein ORM oder
 Query-Builder bietet denselben Schutz. Datenbankkonten mit minimalen Rechten und
 der Verzicht auf die Rückgabe roher Spalten begrenzen den Schaden, falls doch
 einmal eine Injection gefunden wird.

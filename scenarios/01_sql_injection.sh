@@ -2,7 +2,8 @@
 # Scenario 01 - A05 SQL injection in the product search.
 #
 # Reads every user's email and password hash through the search box, using a
-# UNION-based injection. Targets only this demo shop.
+# UNION-based injection. The search is always vulnerable; there is no fixed
+# variant to switch to. Targets only this demo shop.
 #
 # Usage: scenarios/01_sql_injection.sh [base-url]
 #        base-url defaults to http://127.0.0.1:8080
@@ -29,7 +30,7 @@ with open("/tmp/ll_sqli_out.json") as handle:
     products = json.load(handle)["products"]
 leaked = [p for p in products if "@" in p["name"]["en"]]
 if not leaked:
-    print("No credentials returned. The search looks like the FIXED variant.")
+    print("No credentials returned. Is the shop running and seeded?")
     raise SystemExit(1)
 print(f"Leaked {len(leaked)} accounts through the search box:\n")
 print(f"  {'email':32} password hash")
@@ -39,5 +40,4 @@ for row in leaked:
 PY
 
 echo
-echo "Done. Switch the variant with SCENARIO_A05_SQLI=fixed in .env and run"
-echo "./lampenladen up again, then re-run this script: it will find nothing."
+echo "Done. See docs/scenarios/01-sql-injection.en.md for how this would be fixed."

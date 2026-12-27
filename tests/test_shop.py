@@ -5,7 +5,7 @@ import unittest
 
 from stack import Stack, start_all
 
-SHOP = Stack("shop", LISTEN_PORT="18084", SCENARIO_A05_SQLI="fixed")
+SHOP = Stack("shop", LISTEN_PORT="18084")
 ANNA = ("anna@example.com", "sonnenschein1")
 BEN = ("ben@example.com", "fussball2024")
 ADMIN = ("admin@lampenladen.example", "demo-admin-not-real")
@@ -24,10 +24,6 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(self.names("?category=desk"), ["Night shift", "Reading room"])
         self.assertEqual(self.names("?q=vollmond"), ["Full moon"])
         self.assertEqual(self.names("?q=harbour"), ["Harbour"])
-
-    def test_search_treats_input_as_text(self):
-        for query in ("%25", "_", "'%20OR%201=1--", "x'%20UNION%20SELECT%201--"):
-            self.assertEqual(self.names("?q=" + query), [], query)
 
     def test_product(self):
         self.assertEqual(SHOP.request("GET", "/api/products/2").json["product"]["name"]["de"], "Vollmond")

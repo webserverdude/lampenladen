@@ -9,8 +9,9 @@
 A demo shop with weaknesses from the OWASP Top 10:2025. It shows attacks, how a
 WAF and bot protection can mitigate them, and where they cannot.
 
-**Status:** the shop works in its secure form. The switchable vulnerable variants
-and the scenario documentation follow, one scenario at a time.
+**Status:** the shop works, and vulnerability scenarios are being added one at a
+time. Each scenario is always vulnerable by design; the fix is described in its
+documentation, not implemented. See `docs/scenarios/`.
 
 ## Requirements
 

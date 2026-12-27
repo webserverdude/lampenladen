@@ -5,7 +5,6 @@
 | | |
 |---|---|
 | OWASP | A05:2025 Injection |
-| Switch | `SCENARIO_A05_SQLI` = `vulnerable` \| `fixed` |
 | Exploit | `scenarios/01_sql_injection.sh` |
 | Entry point | `GET /api/products?q=` |
 
@@ -22,13 +21,12 @@ values and places the stolen email and password hash where the shop normally
 shows a product name and description.
 
 ### Location in code
-- `app/lampenladen_app/catalog.py`, `search_vulnerable()` — the term is
-  concatenated into the `WHERE` clause.
-- Compared with `search_fixed()` in the same file, which binds the term as a
-  parameter.
+- `app/lampenladen_app/catalog.py`, `search_products()` — the term is
+  concatenated into the `WHERE` clause. This is the only search path; the shop
+  is always vulnerable by design.
 
 ### Exploit
-With the vulnerable variant running:
+With the shop running:
 
 ```
 scenarios/01_sql_injection.sh
@@ -50,19 +48,16 @@ UNION SELECT id, 'x', 'x', 0, 'leak', email, email, password_hash, password_hash
 A simpler, boolean form `x%' OR '1'='1' --` returns the whole catalogue and
 shows the same flaw without a UNION.
 
-### Fix
-Never build SQL by string concatenation. Bind every value as a parameter, as
-`search_fixed()` does, so the database treats the term only as data. The `LIKE`
-wildcards `%` and `_` are additionally escaped there so a user cannot broaden
-the match. Switch the fixed variant on:
-
-```
-SCENARIO_A05_SQLI=fixed
-```
-
-and re-run the exploit — it recovers nothing. An ORM or query builder gives the
-same protection. Least-privilege database accounts and not returning raw columns
-limit the damage if an injection is ever found.
+### How it would be fixed
+This demo keeps the flaw in place on purpose, so the code is not changed. In a
+real application the fix is to never build SQL by string concatenation. Each
+value is bound as a parameter (a placeholder such as `?`, with the value passed
+separately), so the database treats the search term only as data and never as
+part of the statement — the single quote in a payload then matches a literal
+quote and finds nothing. The `LIKE` wildcards `%` and `_` are escaped on top of
+that, so a user cannot broaden the match. An ORM or query builder gives the same
+protection. Least-privilege database accounts and not returning raw columns
+limit the damage should an injection ever be found.
 
 ## For CISOs
 

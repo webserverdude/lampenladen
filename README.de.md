@@ -10,8 +10,9 @@
 Ein Demo-Shop mit Schwachstellen aus den OWASP Top 10:2025. Er zeigt Angriffe,
 wie WAF und Bot-Schutz sie abschwächen können und wo sie an Grenzen stoßen.
 
-**Stand:** Der Shop funktioniert in seiner sicheren Form. Die umschaltbaren
-verwundbaren Varianten und die Szenario-Dokumentation folgen Szenario für Szenario.
+**Stand:** Der Shop funktioniert, und die Schwachstellen-Szenarien kommen nach
+und nach hinzu. Jedes Szenario ist bewusst dauerhaft verwundbar; die Behebung
+wird in seiner Dokumentation beschrieben, nicht umgesetzt. Siehe `docs/scenarios/`.
 
 ## Voraussetzungen
 
