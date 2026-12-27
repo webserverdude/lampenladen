@@ -92,7 +92,7 @@ def database_command(command, settings):
     running = subprocess.run(["docker", "compose", "ps", "--quiet", "--status", "running", "app"], cwd=ROOT,
                              env={**os.environ, **settings}, capture_output=True, text=True).stdout.strip()
     how = ["exec", "-T", "app"] if running else ["run", "--rm", "--no-deps", "-T", "app"]
-    return compose(*how, "python", "-m", "lampenladen_app.database", command, settings=settings)
+    return compose(*how, "python", "-m", "lampenladen_app.manage", command, settings=settings)
 
 
 def run_tests():

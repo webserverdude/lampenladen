@@ -91,7 +91,7 @@ class AccountTest(unittest.TestCase):
         known = visitor.post("/api/password-reset/request", {"email": "gina@example.com"})
         unknown = visitor.post("/api/password-reset/request", {"email": "nobody@example.com"})
         self.assertEqual((known.status, known.data), (unknown.status, unknown.data))
-        mails = SHOP.compose("exec", "-T", "app", "python", "-m", "lampenladen_app.database", "outbox").stdout
+        mails = SHOP.compose("exec", "-T", "app", "python", "-m", "lampenladen_app.manage", "outbox").stdout
         self.assertNotIn("nobody@example.com", mails)
         token = re.findall(r"token=([\w-]+)", mails.split("To: gina@example.com")[1])[0]
         confirm = {"token": token, "password": "long-enough-2"}
@@ -166,7 +166,7 @@ class ZResetTest(unittest.TestCase):
     def test_reset_restores_seed_data(self):
         anna = SHOP.client(*ANNA)
         anna.post("/api/register", {"email": "temp@example.com", "name": "T", "password": "long-enough-1"})
-        result = SHOP.compose("exec", "-T", "app", "python", "-m", "lampenladen_app.database", "reset")
+        result = SHOP.compose("exec", "-T", "app", "python", "-m", "lampenladen_app.manage", "reset")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIsNone(anna.get("/api/me").json["user"])
         self.assertEqual(anna.post("/api/login", {"email": "temp@example.com", "password": "long-enough-1"}).status, 401)

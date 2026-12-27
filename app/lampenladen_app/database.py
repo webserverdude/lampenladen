@@ -1,11 +1,7 @@
-"""SQLite access, schema, seeding and the maintenance commands.
-
-Usage inside the container: python -m lampenladen_app.database init|reset|outbox
-"""
+"""SQLite access, schema and seeding."""
 
 import os
 import sqlite3
-import sys
 from datetime import datetime, timedelta, timezone
 
 from flask import g
@@ -116,25 +112,3 @@ def rebuild(db):
                 db.execute("UPDATE orders SET id = ? WHERE id = ?", (FIRST_ORDER_ID, order_id))
                 db.execute("UPDATE order_items SET order_id = ? WHERE order_id = ?", (FIRST_ORDER_ID, order_id))
     db.execute("PRAGMA foreign_keys = ON")
-
-
-def main(command):
-    db = connect()
-    if command == "init":
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'users'").fetchone():
-            rebuild(db)
-    elif command == "reset":
-        rebuild(db)
-        print("Database reset to the seed data. All sessions are logged out.")
-    elif command == "outbox":
-        rows = db.execute("SELECT * FROM outbox ORDER BY id").fetchall()
-        for row in rows:
-            print(f"--- {row['created_at']}  To: {row['recipient']}\nSubject: {row['subject']}\n\n{row['body']}\n")
-        if not rows:
-            print("The outbox is empty.")
-    else:
-        sys.exit("usage: python -m lampenladen_app.database init|reset|outbox")
-
-
-if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) == 2 else "")

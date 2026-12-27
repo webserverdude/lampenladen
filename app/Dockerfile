@@ -7,4 +7,4 @@ COPY lampenladen_app ./lampenladen_app
 RUN mkdir /data && chown 10001:10001 /data
 VOLUME /data
 USER 10001:10001
-CMD ["sh", "-c", "python -m lampenladen_app.database init && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 4 --worker-tmp-dir /dev/shm --no-control-socket 'lampenladen_app:create_app()'"]
+CMD ["sh", "-c", "python -m lampenladen_app.manage init && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 4 --worker-tmp-dir /dev/shm --no-control-socket 'lampenladen_app:create_app()'"]
