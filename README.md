@@ -9,8 +9,8 @@
 A demo shop with weaknesses from the OWASP Top 10:2025. It shows attacks, how a
 WAF and bot protection can mitigate them, and where they cannot.
 
-**Status:** the container setup, network isolation and access control work. The
-shop and the attack scenarios follow.
+**Status:** the shop works in its secure form. The switchable vulnerable variants
+and the scenario documentation follow, one scenario at a time.
 
 ## Requirements
 
@@ -32,8 +32,24 @@ shop and the attack scenarios follow.
 cp .env.example .env    # optional, the defaults listen on 127.0.0.1:8080
 ./lampenladen up
 ./lampenladen test      # runs separate stacks, does not touch a running demo
-./lampenladen down
+./lampenladen outbox    # shows simulated mails, such as password reset links
+./lampenladen reset     # restores the seed data and logs everyone out
+./lampenladen down      # stops the shop, keeps the data
 ```
+
+To open the shop from another computer while it listens on loopback, use an SSH
+tunnel: `ssh -L 8080:127.0.0.1:8080 <user>@<vm>`, then http://127.0.0.1:8080/.
+
+## Demo accounts
+
+All people and data are fictitious. The passwords are public and deliberately weak.
+
+- `admin@lampenladen.example` / `demo-admin-not-real` (admin area)
+- `anna@example.com` / `sonnenschein1`
+- `ben@example.com` / `fussball2024`
+
+`WELCOME-DEMO` gives a 10% discount. Payment is simulated; the shop never asks
+for card details.
 
 ## Network settings (`.env`)
 
@@ -51,9 +67,10 @@ The shop speaks plain HTTP; the WAF terminates TLS.
 ## Architecture
 
 - **gateway** (nginx): the only published port. Enforces the ACL.
-- **app** (Flask): on internal networks only. Cannot reach the VM, the local
+- **app** (Flask, Vue 3, SQLite): on internal networks only. Cannot reach the VM, the local
   network, cloud metadata addresses or the internet.
-- **mock-internal**: the only target SSRF can reach. Holds fake data.
+- **mock-internal**: supplier images and the only target SSRF can reach. Holds
+  fake data.
 
 ## Contributing
 
@@ -62,4 +79,5 @@ secrets and local addresses and requires a GitHub noreply author address.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Vue is included under its own
+[MIT license](app/lampenladen_app/static/vendor/vue-LICENSE.txt).

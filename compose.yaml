@@ -45,6 +45,9 @@ services:
     image: lampenladen-app:local
     environment:
       TRUSTED_WAF_ADDRS: ${TRUSTED_WAF_ADDRS:-}
+    volumes: ["shop-data:/data"]
+    # Password hashing needs about 32 MB per parallel login.
+    mem_limit: 512m
     networks: [front, back]
     depends_on: [mock-internal]
     healthcheck:
@@ -58,9 +61,14 @@ services:
     <<: *hardening
     build: ./mock
     image: lampenladen-mock:local
-    networks: [back]
+    networks:
+      back:
+        aliases: [images.supplier.test]
 
 networks:
   edge: {}
   front: *isolated
   back: *isolated
+
+volumes:
+  shop-data: {}

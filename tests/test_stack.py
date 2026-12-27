@@ -1,18 +1,14 @@
-"""Network tests against real containers.
-
-Each configuration runs as its own Compose project on its own port, so the
-tests never touch a running demo. All stacks start in parallel.
-"""
+"""Network tests against real containers."""
 
 import concurrent.futures
-import http.client
 import os
 import pathlib
 import socket
 import subprocess
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from stack import BASE, ROOT, Stack, start_all
+
 IMAGE = "lampenladen-app:local"
 LOOPBACK_CLIENT = "10.0.2.2"  # How rootless Docker shows loopback clients.
 
@@ -55,48 +51,19 @@ def default_router():
 
 VM = private_address()
 STACKS = {
-    "plain": {"LISTEN_PORT": "18081"},
-    "waf": {"LISTEN_PORT": "18082", "TRUSTED_WAF_ADDRS": LOOPBACK_CLIENT},
-    "acl": {"LISTEN_PORT": "18083", "LISTEN_ADDR": VM or "127.0.0.1", "ACL_ENABLED": "true",
-            "ACL_ALLOW": "192.0.2.10"},
+    "plain": Stack("plain", LISTEN_PORT="18081"),
+    "waf": Stack("waf", LISTEN_PORT="18082", TRUSTED_WAF_ADDRS=LOOPBACK_CLIENT),
+    "acl": Stack("acl", LISTEN_PORT="18083", LISTEN_ADDR=VM or "127.0.0.1", ACL_ENABLED="true",
+                 ACL_ALLOW="192.0.2.10"),
 }
-BASE = {"LISTEN_ADDR": "127.0.0.1", "ACL_ENABLED": "false", "ACL_ALLOW": "", "TRUSTED_WAF_ADDRS": ""}
-
-
-def compose(stack, *args, extra=None):
-    env = {**os.environ, **BASE, **STACKS.get(stack, {}), **(extra or {}),
-           "COMPOSE_PROJECT_NAME": f"lampenladen-test-{stack}"}
-    return subprocess.run(["docker", "compose", *args], cwd=ROOT, env=env, text=True,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
-
-
-def for_all(function):
-    with concurrent.futures.ThreadPoolExecutor() as pool:
-        return list(pool.map(function, STACKS))
-
-
-def tear_down_stacks():
-    for_all(lambda stack: compose(stack, "down", "--volumes", "--timeout", "2"))
 
 
 def setUpModule():
-    unittest.addModuleCleanup(tear_down_stacks)
-    build = compose("plain", "build")
-    if build.returncode:
-        raise RuntimeError(build.stdout)
-    for result in for_all(lambda stack: compose(stack, "up", "--detach", "--wait")):
-        if result.returncode:
-            raise RuntimeError(result.stdout)
+    start_all(STACKS.values())
 
 
-def get(stack, path="/", headers=None):
-    settings = {**BASE, **STACKS[stack]}
-    connection = http.client.HTTPConnection(settings["LISTEN_ADDR"], int(settings["LISTEN_PORT"]), timeout=5)
-    try:
-        connection.request("GET", path, headers=headers or {})
-        return connection.getresponse().status
-    finally:
-        connection.close()
+def get(name, path="/", headers=None):
+    return STACKS[name].request("GET", path, headers=headers).status
 
 
 class IsolationTest(unittest.TestCase):
@@ -117,13 +84,13 @@ class IsolationTest(unittest.TestCase):
 
     def test_app_and_mock_reach_nothing_outside(self):
         def run(service):
-            return self.probe(["docker", "compose", "exec", "-T", service], ["mock-internal:8000", *self.targets()])
+            return self.probe(["docker", "compose", "exec", "-T", service], ["mock-internal:80", *self.targets()])
 
         services = ("app", "mock-internal")
         with concurrent.futures.ThreadPoolExecutor() as pool:
             for service, states in zip(services, pool.map(run, services)):
                 with self.subTest(service):
-                    self.assertEqual(states.pop("mock-internal:8000"), "open")
+                    self.assertEqual(states.pop("mock-internal:80"), "open")
                     self.assertEqual(set(states.values()), {"blocked"}, states)
 
     @unittest.skipUnless(VM, "no private address")
@@ -134,8 +101,8 @@ class IsolationTest(unittest.TestCase):
         self.assertEqual(states[f"{VM}:18083"], "open")
 
     def test_gateway_cannot_reach_mock(self):
-        result = compose("plain", "exec", "-T", "gateway", "wget", "-q", "-T", "3", "-O", "-",
-                         "http://mock-internal:8000/")
+        result = STACKS["plain"].compose("exec", "-T", "gateway", "wget", "-q", "-T", "3", "-O", "-",
+                         "http://mock-internal:80/")
         self.assertNotEqual(result.returncode, 0)
 
 
@@ -144,7 +111,7 @@ class ListenTest(unittest.TestCase):
         listening = subprocess.run(["ss", "-ltnH"], capture_output=True, text=True, check=True).stdout
         addresses = {f.split()[3] for f in listening.splitlines()}
         for stack, port in (("plain", "18081"), ("acl", "18083")):
-            expected = {**BASE, **STACKS[stack]}["LISTEN_ADDR"]
+            expected = STACKS[stack].settings["LISTEN_ADDR"]
             self.assertEqual({a for a in addresses if a.endswith(":" + port)}, {f"{expected}:{port}"})
 
     def test_gateway_rejects_unsafe_settings(self):
@@ -173,7 +140,7 @@ class AclTest(unittest.TestCase):
     def test_unlisted_address_is_denied_despite_forged_headers(self):
         """Connect from inside the gateway container: its address is not listed."""
         for header in ("X-Forwarded-For: 192.0.2.10", "X-Gateway-Peer: 192.0.2.10"):
-            result = compose("acl", "exec", "-T", "gateway", "wget", "-S", "-O", "-", "--header", header,
+            result = STACKS["acl"].compose("exec", "-T", "gateway", "wget", "-S", "-O", "-", "--header", header,
                              "http://127.0.0.1:8080/")
             self.assertIn("403", result.stdout)
 
@@ -181,7 +148,7 @@ class AclTest(unittest.TestCase):
 class ClientAddressTest(unittest.TestCase):
     def client_for(self, stack, marker, headers):
         self.assertEqual(get(stack, f"/{marker}", headers), 404)
-        lines = [l for l in compose(stack, "logs", "--no-log-prefix", "app").stdout.splitlines() if marker in l]
+        lines = [l for l in STACKS[stack].compose("logs", "--no-log-prefix", "app").stdout.splitlines() if marker in l]
         self.assertEqual(len(lines), 1, lines)
         return lines[0].split()[0].removeprefix("client=")
 

@@ -1,15 +1,25 @@
 """lampenladen: an intentionally vulnerable demo shop. Never use in production."""
 
 import os
-import sys
 
 from flask import Flask, g, jsonify, request
+from werkzeug.exceptions import HTTPException
 
+from . import admin, auth, catalog, orders
 from .client_address import parse_networks, resolve_client
+from .database import close_db
+from .errors import ApiError
+
+# Vue compiles its templates in the browser, which needs 'unsafe-eval'.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self' 'unsafe-eval'; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 
 
 def create_app():
     app = Flask(__name__)
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
     trusted = parse_networks(os.environ.get("TRUSTED_WAF_ADDRS", ""))
 
     @app.before_request
@@ -21,17 +31,32 @@ def create_app():
             request.headers.get("X-Forwarded-For", ""),
             trusted,
         )
+        if request.path.startswith("/api/") and request.path != "/api/health":
+            auth.load_user()
 
     @app.after_request
-    def log_request(response):
+    def finish(response):
+        response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        if request.path.startswith("/api/") and not request.path.startswith("/api/images/"):
+            response.headers["Cache-Control"] = "no-store"
         if request.path != "/api/health":
-            print(
-                f"client={g.client_address} {request.method} "
-                f"{request.path!r} {response.status_code}",
-                file=sys.stdout,
-                flush=True,
-            )
+            print(f"client={g.client_address} {request.method} {request.path!r} {response.status_code}", flush=True)
         return response
+
+    @app.errorhandler(ApiError)
+    def api_error(error):
+        return jsonify(error=error.code), error.status
+
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        code = {404: "not_found", 405: "not_found", 413: "invalid_request"}.get(error.code, "server_error")
+        return jsonify(error=code), error.code
+
+    app.teardown_appcontext(close_db)
+    for module in (auth, catalog, orders, admin):
+        app.register_blueprint(module.bp)
 
     @app.get("/api/health")
     def health():
@@ -39,8 +64,6 @@ def create_app():
 
     @app.get("/")
     def index():
-        return "lampenladen: the shop follows in the next milestone\n", 200, {
-            "Content-Type": "text/plain; charset=utf-8"
-        }
+        return app.send_static_file("index.html")
 
     return app

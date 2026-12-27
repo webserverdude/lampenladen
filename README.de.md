@@ -10,8 +10,8 @@
 Ein Demo-Shop mit Schwachstellen aus den OWASP Top 10:2025. Er zeigt Angriffe,
 wie WAF und Bot-Schutz sie abschwächen können und wo sie an Grenzen stoßen.
 
-**Stand:** Container, Netzwerkisolation und Zugriffskontrolle funktionieren. Der
-Shop und die Angriffsszenarien folgen.
+**Stand:** Der Shop funktioniert in seiner sicheren Form. Die umschaltbaren
+verwundbaren Varianten und die Szenario-Dokumentation folgen Szenario für Szenario.
 
 ## Voraussetzungen
 
@@ -33,8 +33,26 @@ Shop und die Angriffsszenarien folgen.
 cp .env.example .env    # optional, Standard ist 127.0.0.1:8080
 ./lampenladen up
 ./lampenladen test      # nutzt eigene Container, eine laufende Demo bleibt unberührt
-./lampenladen down
+./lampenladen outbox    # zeigt simulierte Mails, etwa Links zum Zurücksetzen des Passworts
+./lampenladen reset     # stellt die Ausgangsdaten wieder her und meldet alle ab
+./lampenladen down      # stoppt den Shop, die Daten bleiben erhalten
 ```
+
+Um den Shop von einem anderen Rechner aus zu öffnen, während er auf Loopback
+lauscht, einen SSH-Tunnel verwenden: `ssh -L 8080:127.0.0.1:8080 <user>@<vm>`,
+dann http://127.0.0.1:8080/.
+
+## Demo-Konten
+
+Alle Personen und Daten sind erfunden. Die Passwörter sind öffentlich und
+absichtlich schwach.
+
+- `admin@lampenladen.example` / `demo-admin-not-real` (Verwaltung)
+- `anna@example.com` / `sonnenschein1`
+- `ben@example.com` / `fussball2024`
+
+`WELCOME-DEMO` gibt 10 % Rabatt. Die Zahlung ist simuliert; der Shop fragt nie
+nach Kartendaten.
 
 ## Netzwerkeinstellungen (`.env`)
 
@@ -53,9 +71,10 @@ Der Shop spricht unverschlüsseltes HTTP; TLS endet an der WAF.
 ## Architektur
 
 - **gateway** (nginx): der einzige veröffentlichte Port. Setzt die Zugriffsliste durch.
-- **app** (Flask): nur in internen Netzen. Erreicht weder die VM noch das lokale
+- **app** (Flask, Vue 3, SQLite): nur in internen Netzen. Erreicht weder die VM noch das lokale
   Netz, Cloud-Metadaten-Adressen oder das Internet.
-- **mock-internal**: das einzige Ziel, das SSRF erreichen kann. Enthält nur erfundene Daten.
+- **mock-internal**: Lieferantenbilder und das einzige Ziel, das SSRF erreichen
+  kann. Enthält nur erfundene Daten.
 
 ## Mitarbeit
 
@@ -65,4 +84,5 @@ GitHub-Noreply-Adresse als Autor.
 
 ## Lizenz
 
-[MIT](LICENSE)
+[MIT](LICENSE). Vue ist unter eigener
+[MIT-Lizenz](app/lampenladen_app/static/vendor/vue-LICENSE.txt) enthalten.

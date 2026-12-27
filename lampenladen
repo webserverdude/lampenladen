@@ -87,6 +87,31 @@ def compose(*args, settings):
     return subprocess.run(["docker", "compose", *args], cwd=ROOT, env={**os.environ, **settings}).returncode
 
 
+def database_command(command, settings):
+    """Run a maintenance command in the app container, started or not."""
+    running = subprocess.run(["docker", "compose", "ps", "--quiet", "--status", "running", "app"], cwd=ROOT,
+                             env={**os.environ, **settings}, capture_output=True, text=True).stdout.strip()
+    how = ["exec", "-T", "app"] if running else ["run", "--rm", "--no-deps", "-T", "app"]
+    return compose(*how, "python", "-m", "lampenladen_app.database", command, settings=settings)
+
+
+def run_tests():
+    """Build once, then run every test file in its own process, in parallel."""
+    if compose("build", "--quiet", settings=load_settings()):
+        return 1
+    env = {**os.environ, "LAMPENLADEN_IMAGES_BUILT": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+    runs = [(path.stem, subprocess.Popen([sys.executable, "-m", "unittest", path.stem], cwd=ROOT / "tests", env=env,
+                                         text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+            for path in sorted((ROOT / "tests").glob("test_*.py"))]
+    failed = 0
+    for name, process in runs:
+        output = process.communicate()[0]
+        failed += process.returncode != 0
+        print(f"== {name}: {'FAILED' if process.returncode else 'ok'}\n{output}")
+    print(f"{failed} of {len(runs)} test files failed" if failed else "All tests passed")
+    return 1 if failed else 0
+
+
 def print_warning(text):
     line = "!" * 78
     print(f"\n{line}\nWARNING: {text}\n{line}\n", file=sys.stderr)
@@ -95,13 +120,15 @@ def print_warning(text):
 def main(argv):
     command = argv[0] if len(argv) == 1 else ""
     if command == "test":
-        return subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT).returncode
-    if command not in ("up", "down"):
-        print("usage: ./lampenladen up | down | test", file=sys.stderr)
+        return run_tests()
+    if command not in ("up", "down", "reset", "outbox"):
+        print("usage: ./lampenladen up | down | reset | outbox | test", file=sys.stderr)
         return 2
     settings = load_settings()
     if command == "down":
         return compose("down", settings=settings)
+    if command in ("reset", "outbox"):
+        return database_command(command, settings)
     warnings = validate(settings)
     code = compose("up", "--build", "--detach", "--wait", settings=settings)
     if code == 0:

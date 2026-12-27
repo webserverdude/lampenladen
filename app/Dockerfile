@@ -4,5 +4,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore --only-binary=:all: --require-hashes -r requirements.txt
 COPY lampenladen_app ./lampenladen_app
+RUN mkdir /data && chown 10001:10001 /data
+VOLUME /data
 USER 10001:10001
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--worker-tmp-dir", "/dev/shm", "--no-control-socket", "lampenladen_app:create_app()"]
+CMD ["sh", "-c", "python -m lampenladen_app.database init && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --threads 4 --worker-tmp-dir /dev/shm --no-control-socket 'lampenladen_app:create_app()'"]
