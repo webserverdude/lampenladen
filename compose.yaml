@@ -45,6 +45,7 @@ services:
     image: lampenladen-app:local
     environment:
       TRUSTED_WAF_ADDRS: ${TRUSTED_WAF_ADDRS:-}
+      SCENARIO_A05_SQLI: ${SCENARIO_A05_SQLI:-vulnerable}
     volumes: ["shop-data:/data"]
     # Password hashing needs about 32 MB per parallel login.
     mem_limit: 512m

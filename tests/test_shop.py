@@ -5,7 +5,7 @@ import unittest
 
 from stack import Stack, start_all
 
-SHOP = Stack("shop", LISTEN_PORT="18084")
+SHOP = Stack("shop", LISTEN_PORT="18084", SCENARIO_A05_SQLI="fixed")
 ANNA = ("anna@example.com", "sonnenschein1")
 BEN = ("ben@example.com", "fussball2024")
 ADMIN = ("admin@lampenladen.example", "demo-admin-not-real")
