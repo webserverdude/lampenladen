@@ -45,6 +45,10 @@ services:
     image: lampenladen-app:local
     environment:
       TRUSTED_WAF_ADDRS: ${TRUSTED_WAF_ADDRS:-}
+      # Obviously fake demo secrets. They exist only so scenario 05 has
+      # realistic internal credentials to leak through the debug endpoint.
+      PAYMENT_API_KEY: sk_test_demo-NOT-REAL-0000000000
+      INTERNAL_SIGNING_SECRET: demo-signing-secret-NOT-REAL-0000
     volumes: ["shop-data:/data"]
     # Password hashing needs about 32 MB per parallel login.
     mem_limit: 512m

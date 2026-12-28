@@ -5,7 +5,7 @@ import os
 from flask import Flask, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from . import admin, auth, catalog, orders
+from . import admin, auth, catalog, debug, orders
 from .client_address import parse_networks, resolve_client
 from .database import close_db
 from .errors import ApiError
@@ -57,7 +57,7 @@ def create_app():
         return jsonify(error=code), error.code
 
     app.teardown_appcontext(close_db)
-    for module in (auth, catalog, orders, admin):
+    for module in (auth, catalog, orders, admin, debug):
         app.register_blueprint(module.bp)
 
     @app.get("/api/health")
