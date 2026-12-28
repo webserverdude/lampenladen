@@ -21,6 +21,7 @@ described in its documentation, not implemented.
   rootless prerequisites. On Ubuntu:
 
   ```
+  sudo apt update
   sudo apt install docker.io docker-compose-v2 docker-buildx \
        uidmap slirp4netns rootlesskit dbus-user-session
   ```
@@ -32,6 +33,11 @@ described in its documentation, not implemented.
 Run these as the normal user that will own the shop, never as root:
 
 ```
+# Installing docker.io starts the rootful system daemon. Rootless mode needs it
+# stopped, or the installer aborts; remove its leftover socket too.
+sudo systemctl disable --now docker.service docker.socket
+sudo rm -f /var/run/docker.sock
+
 # Install and start the rootless daemon for your user.
 /usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh install
 systemctl --user enable --now docker
@@ -51,6 +57,11 @@ systemctl --user restart docker
 
 docker info | grep -i rootless           # should print "rootless"
 ```
+
+The installer selects a `rootless` Docker context, so the CLI finds the daemon
+automatically. If `docker info` can't reach it, follow the `export PATH=…` and
+`export DOCKER_HOST=…` lines the installer printed (add them to `~/.bashrc` to
+persist them).
 
 ## Usage
 
@@ -115,6 +126,18 @@ demo, so each rating should be confirmed against the WAF you actually use.
   allowed. Behind a WAF, list the address of the WAF.
 - `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` counts only for connections from these
   addresses. Without it, all visitors behind a WAF look like one client.
+
+To serve the shop on the local network without an SSH tunnel, set in `.env`:
+
+```
+LISTEN_ADDR=<the VM's own private IP>    # e.g. its 10.x / 172.16-31.x / 192.168.x address
+ACL_ENABLED=true                         # with no WAF in front, keep the ACL on
+ACL_ALLOW=198.51.100.0/24                # hosts allowed to connect; the VM is always allowed
+```
+
+Then `./lampenladen up` and open `http://<the VM's own private IP>:8080/` from an
+allowed host. With `LISTEN_ADDR` not on loopback and the ACL off, startup prints
+a clear warning.
 
 The shop speaks plain HTTP; the WAF terminates TLS.
 

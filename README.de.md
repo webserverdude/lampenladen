@@ -24,6 +24,7 @@ nicht umgesetzt.
   den Rootless-Voraussetzungen. Unter Ubuntu:
 
   ```
+  sudo apt update
   sudo apt install docker.io docker-compose-v2 docker-buildx \
        uidmap slirp4netns rootlesskit dbus-user-session
   ```
@@ -35,6 +36,11 @@ nicht umgesetzt.
 Als der normale Benutzer ausführen, dem der Shop gehört, niemals als root:
 
 ```
+# Die Installation von docker.io startet den rootful System-Daemon. Rootless
+# braucht ihn gestoppt, sonst bricht der Installer ab; auch den Socket entfernen.
+sudo systemctl disable --now docker.service docker.socket
+sudo rm -f /var/run/docker.sock
+
 # Rootless-Daemon für den Benutzer installieren und starten.
 /usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh install
 systemctl --user enable --now docker
@@ -54,6 +60,11 @@ systemctl --user restart docker
 
 docker info | grep -i rootless           # sollte "rootless" ausgeben
 ```
+
+Der Installer wählt einen `rootless`-Docker-Kontext, die CLI findet den Daemon
+also automatisch. Falls `docker info` ihn nicht erreicht, den vom Installer
+ausgegebenen Zeilen `export PATH=…` und `export DOCKER_HOST=…` folgen (für
+Dauerhaftigkeit in `~/.bashrc` eintragen).
 
 ## Bedienung
 
@@ -123,6 +134,18 @@ WAF bestätigt werden.
 - `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` zählt nur bei Verbindungen von diesen
   Adressen. Ohne diese Angabe wirken alle Besucher hinter einer WAF wie ein
   einziger Client.
+
+Um den Shop ohne SSH-Tunnel im lokalen Netz anzubieten, in `.env` setzen:
+
+```
+LISTEN_ADDR=<die private IP der VM>      # z. B. ihre 10.x- / 172.16-31.x- / 192.168.x-Adresse
+ACL_ENABLED=true                         # ohne WAF davor die ACL anlassen
+ACL_ALLOW=198.51.100.0/24                # zugelassene Hosts; die VM ist immer erlaubt
+```
+
+Dann `./lampenladen up` und `http://<die private IP der VM>:8080/` von einem
+zugelassenen Host öffnen. Ist `LISTEN_ADDR` nicht Loopback und die ACL aus,
+zeigt der Start eine deutliche Warnung.
 
 Der Shop spricht unverschlüsseltes HTTP; TLS endet an der WAF.
 
