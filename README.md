@@ -22,8 +22,8 @@ described in its documentation, not implemented.
 - **Python 3** (already present on Ubuntu) for the `./lampenladen` control script.
 
 `setup-host.sh` installs everything else from the Ubuntu repositories: Docker
-with Compose and Buildx, the packages for rootless mode, and `gitleaks` for the
-pre-commit hook.
+with Compose and Buildx, the packages for rootless mode, and `gitleaks` for
+secret scans.
 
 ## Rootless Docker setup
 
@@ -122,6 +122,39 @@ The shop speaks plain HTTP; the WAF terminates TLS.
 - **mock-internal**: supplier images and the only target SSRF can reach. Holds
   fake data.
 
+```mermaid
+flowchart LR
+    client(["Client"])
+    waf(["WAF, listed in the ACL<br/>(optional, not included)<br/>terminates TLS"])
+    listed(["Client listed<br/>in the ACL"])
+    unlisted(["Client not listed<br/>in the ACL"])
+
+    subgraph vm["VM with rootless Docker"]
+        entry{{"LISTEN_ADDR:LISTEN_PORT<br/>127.0.0.1 or private IP<br/><b>ACL check</b> (if enabled)<br/>on the real connection address"}}
+        gateway["<b>Container: gateway</b><br/>nginx, enforces the ACL"]
+        app["<b>Container: app</b><br/>Flask, Vue 3, SQLite"]
+        mock["<b>Container: mock-internal</b><br/>fake data, SSRF target"]
+    end
+
+    outside["VM host, local network,<br/>cloud metadata, internet"]
+
+    client -->|HTTPS| waf
+    waf -->|"allowed"| entry
+    listed -->|"allowed"| entry
+    unlisted -.-x|"blocked by ACL (403)"| entry
+    entry -->|"allowed only<br/>(edge network)"| gateway
+    gateway -->|"front network<br/>(isolated)"| app
+    app -->|"back network<br/>(isolated)"| mock
+    gateway -.-x|"no shared network"| mock
+    app -.-x|blocked| outside
+    mock -.-x|blocked| outside
+
+    classDef container fill:#dbeafe,stroke:#1d4ed8,stroke-width:3px,color:#111827
+    class gateway,app,mock container
+    style waf stroke-dasharray: 5 5
+    linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
+```
+
 ## Manual setup (if the script fails or you prefer to install by hand)
 
 These commands do the same as the script. Use them if you cannot run it, or to
@@ -164,11 +197,6 @@ docker context create rootless --docker "host=unix:///run/user/$(id -u)/docker.s
 docker context use rootless
 docker info | grep -i rootless           # should print "rootless"
 ```
-
-## Contributing
-
-Run `git config core.hooksPath .githooks` after cloning. The hook scans for
-secrets and local addresses and requires a GitHub noreply author address.
 
 ## License
 
