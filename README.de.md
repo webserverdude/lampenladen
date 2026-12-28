@@ -10,9 +10,10 @@
 Ein Demo-Shop mit Schwachstellen aus den OWASP Top 10:2025. Er zeigt Angriffe,
 wie WAF und Bot-Schutz sie abschwächen können und wo sie an Grenzen stoßen.
 
-**Stand:** Der Shop funktioniert, und die Schwachstellen-Szenarien kommen nach
-und nach hinzu. Jedes Szenario ist bewusst dauerhaft verwundbar; die Behebung
-wird in seiner Dokumentation beschrieben, nicht umgesetzt. Siehe `docs/scenarios/`.
+**Stand:** Der Shop funktioniert, und alle neun Szenarien aus den OWASP Top
+10:2025 sind vorhanden — siehe [Szenarien](#szenarien). Jedes ist bewusst
+dauerhaft verwundbar; die Behebung wird in seiner Dokumentation beschrieben,
+nicht umgesetzt.
 
 ## Voraussetzungen
 
@@ -54,6 +55,32 @@ absichtlich schwach.
 
 `WELCOME-DEMO` gibt 10 % Rabatt. Die Zahlung ist simuliert; der Shop fragt nie
 nach Kartendaten.
+
+## Szenarien
+
+Jedes Szenario liefert nur das verwundbare Verhalten, dauerhaft aktiv, mit einem
+reproduzierbaren Exploit in `scenarios/` und zweisprachiger Dokumentation in
+`docs/scenarios/`: technische Details und die Code-Stelle für DevSecOps, die
+geschäftliche Auswirkung für CISOs und eine ehrliche Schätzung der Abdeckung
+durch WAF / Bot-Schutz. Einen Exploit gegen eine laufende Demo starten, etwa
+`scenarios/01_sql_injection.sh` (jedes Skript nimmt optional eine Basis-URL und
+zielt nur auf diesen Shop).
+
+| # | OWASP Top 10:2025 | Szenario | WAF-/Bot-Abdeckung |
+|---|---|---|---|
+| [01](docs/scenarios/01-sql-injection.de.md) | A05 Injection | SQL-Injection in der Produktsuche | Blockt typische Payloads |
+| [02](docs/scenarios/02-dom-xss.de.md) | A05 Injection | DOM-basiertes XSS im Suchbegriff | Nein |
+| [03](docs/scenarios/03-order-idor.de.md) | A01 Broken Access Control | Fremde Bestellung lesen (IDOR) | Nein (Masse: teils) |
+| [04](docs/scenarios/04-ssrf.de.md) | A01 Broken Access Control | SSRF in „Bild per URL importieren“ | Teils |
+| [05](docs/scenarios/05-security-misconfiguration.de.md) | A02 Security Misconfiguration | Offengelegter Debug-Endpunkt | Teils |
+| [06](docs/scenarios/06-discount-code-guessing.de.md) | A06 Insecure Design | Raten von Rabattcodes | Teils |
+| [07](docs/scenarios/07-price-manipulation.de.md) | A06 Insecure Design | Preismanipulation an der Kasse | Nein |
+| [08](docs/scenarios/08-credential-stuffing.de.md) | A07 Authentication Failures | Credential Stuffing | Teils |
+| [09](docs/scenarios/09-reset-token.de.md) | A07 Authentication Failures | Ratbarer Passwort-Reset-Token | Nein |
+
+Die Abdeckungsspalte ist nur eine begründete Schätzung; an diese Demo ist keine
+WAF angeschlossen, daher sollte jede Bewertung an der tatsächlich eingesetzten
+WAF bestätigt werden.
 
 ## Netzwerkeinstellungen (`.env`)
 

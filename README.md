@@ -9,9 +9,9 @@
 A demo shop with weaknesses from the OWASP Top 10:2025. It shows attacks, how a
 WAF and bot protection can mitigate them, and where they cannot.
 
-**Status:** the shop works, and vulnerability scenarios are being added one at a
-time. Each scenario is always vulnerable by design; the fix is described in its
-documentation, not implemented. See `docs/scenarios/`.
+**Status:** the shop works and all nine OWASP Top 10:2025 scenarios are in place
+— see [Scenarios](#scenarios). Each is always vulnerable by design; the fix is
+described in its documentation, not implemented.
 
 ## Requirements
 
@@ -51,6 +51,30 @@ All people and data are fictitious. The passwords are public and deliberately we
 
 `WELCOME-DEMO` gives a 10% discount. Payment is simulated; the shop never asks
 for card details.
+
+## Scenarios
+
+Each scenario ships only the vulnerable behaviour, always on, with a reproducible
+exploit in `scenarios/` and bilingual documentation in `docs/scenarios/`:
+technical detail and the code location for DevSecOps, business impact for CISOs,
+and an honest estimate of WAF / bot-protection coverage. Run an exploit against a
+running demo, for example `scenarios/01_sql_injection.sh` (each script takes an
+optional base URL and targets only this shop).
+
+| # | OWASP Top 10:2025 | Scenario | WAF / bot coverage |
+|---|---|---|---|
+| [01](docs/scenarios/01-sql-injection.en.md) | A05 Injection | SQL injection in product search | Blocks typical payloads |
+| [02](docs/scenarios/02-dom-xss.en.md) | A05 Injection | DOM-based XSS in the search term | No |
+| [03](docs/scenarios/03-order-idor.en.md) | A01 Broken Access Control | Reading another customer's order (IDOR) | No (bulk: partly) |
+| [04](docs/scenarios/04-ssrf.en.md) | A01 Broken Access Control | SSRF in "import image from URL" | Partly |
+| [05](docs/scenarios/05-security-misconfiguration.en.md) | A02 Security Misconfiguration | Exposed debug endpoint | Partly |
+| [06](docs/scenarios/06-discount-code-guessing.en.md) | A06 Insecure Design | Discount-code guessing | Partly |
+| [07](docs/scenarios/07-price-manipulation.en.md) | A06 Insecure Design | Price manipulation at checkout | No |
+| [08](docs/scenarios/08-credential-stuffing.en.md) | A07 Authentication Failures | Credential stuffing | Partly |
+| [09](docs/scenarios/09-reset-token.en.md) | A07 Authentication Failures | Guessable password-reset token | No |
+
+The coverage column is a reasoned estimate only; no WAF is connected to this
+demo, so each rating should be confirmed against the WAF you actually use.
 
 ## Network settings (`.env`)
 
