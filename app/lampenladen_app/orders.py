@@ -12,6 +12,13 @@ bp = Blueprint("orders", __name__, url_prefix="/api")
 
 @bp.post("/cart/quote")
 def quote():
+    # Scenario 06 (A06 Insecure Design, discount-code guessing): this endpoint
+    # validates discount codes for anyone, with no authentication, no rate limit
+    # and no lock-out, and returns a clear valid/invalid signal (an applied
+    # discount versus a "discount_invalid" error). Combined with short, guessable
+    # codes (LAMP-####), that lets an attacker enumerate the whole code space
+    # automatically. The missing controls are intentional; see
+    # docs/scenarios/06-discount-code-guessing.en.md for how this would be fixed.
     data = json_body()
     return jsonify(price_cart(get_db(), data.get("items"), data.get("discount_code", "")))
 
