@@ -17,57 +17,76 @@ described in its documentation, not implemented.
 
 - A dedicated **Ubuntu 26.04 VM**, kept off the public internet. The shop is
   intentionally vulnerable, so never expose it beyond a trusted network.
-- **Rootless** Docker Engine 29+, with the Compose v2 and Buildx plugins and the
-  rootless prerequisites. On Ubuntu:
+- A normal user with `sudo` rights, logged in directly (console or SSH, not `su`).
+- `git`, to clone this repository: `sudo apt-get install git`
+- **Python 3** (already present on Ubuntu) for the `./lampenladen` control script.
 
-  ```
-  sudo apt update
-  sudo apt install docker.io docker-compose-v2 docker-buildx \
-       uidmap slirp4netns rootlesskit dbus-user-session
-  ```
-- **Python 3** (already present on Ubuntu) for the `./lampenladen` control
-  script. No other packages are needed.
+`setup-host.sh` installs everything else from the Ubuntu repositories: Docker
+with Compose and Buildx, the packages for rootless mode, and `gitleaks` for the
+pre-commit hook.
 
 ## Rootless Docker setup
 
-Run these as the normal user that will own the shop, never as root:
+Run the script as the user that will own the shop, not with `sudo`:
 
 ```
-# Installing docker.io starts the rootful system daemon. Rootless mode needs it
-# stopped, or the installer aborts; remove its leftover socket too.
-sudo systemctl disable --now docker.service docker.socket
-sudo rm -f /var/run/docker.sock
+git clone https://github.com/webserverdude/lampenladen.git
+cd lampenladen
+./setup-host.sh
+./setup-host.sh --check  # optional: reports what is missing, changes nothing
+```
 
-# Install and start the rootless daemon for your user.
-/usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh install
-systemctl --user enable --now docker
-sudo loginctl enable-linger "$USER"      # keep it running with no active login
+The script prints each command before it runs it, lets `sudo` ask for the
+password, and stops at the first error. It is safe to run again. It does not add
+anyone to the `docker` group, because members of that group are effectively root.
+`--check` exits with 0 if everything is in place and 1 if not.
 
-# Use slirp4netns as the network AND the port driver, so the gateway sees the
-# real client address. The default builtin port driver hides it behind SNAT,
-# which would break the ACL and the X-Forwarded-For handling.
+### Manual steps
+
+These commands do the same as the script. Use them if you cannot run it, or to
+see what it changes.
+
+```
+# Mask the rootful Docker first, so that installing it cannot start it.
+sudo systemctl mask docker.service docker.socket containerd.service
+
+sudo apt-get update
+sudo apt-get install --no-install-recommends docker.io docker-compose-v2 \
+     docker-buildx rootlesskit slirp4netns uidmap gitleaks
+
+# Docker's firewall rules need this kernel module, also after a reboot.
+echo nf_tables | sudo tee /etc/modules-load.d/lampenladen.conf
+sudo modprobe nf_tables
+
+# Keep the user's services running after logout.
+sudo loginctl enable-linger "$(id -un)"
+
+# Use slirp4netns as network AND port driver. The default port driver hides the
+# real client address, which the ACL and the X-Forwarded-For handling need.
 mkdir -p ~/.config/systemd/user/docker.service.d
 cat > ~/.config/systemd/user/docker.service.d/override.conf <<'EOF'
 [Service]
 Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
 Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=slirp4netns"
 EOF
-systemctl --user daemon-reload
-systemctl --user restart docker
 
+# Write and start the user service. On Ubuntu this ends with the error
+# "/usr/share/docker.io/contrib/docker: not found". That is expected: the tool
+# looks for the docker command in the wrong place. The next block does the rest.
+PATH=/usr/share/docker.io/contrib:$PATH dockerd-rootless-setuptool.sh install
+
+# Enable the service and point the docker command at it.
+systemctl --user daemon-reload
+systemctl --user enable docker
+systemctl --user restart docker
+docker context create rootless --docker "host=unix:///run/user/$(id -u)/docker.sock"
+docker context use rootless
 docker info | grep -i rootless           # should print "rootless"
 ```
-
-The installer selects a `rootless` Docker context, so the CLI finds the daemon
-automatically. If `docker info` can't reach it, follow the `export PATH=…` and
-`export DOCKER_HOST=…` lines the installer printed (add them to `~/.bashrc` to
-persist them).
 
 ## Usage
 
 ```
-git clone https://github.com/webserverdude/lampenladen.git
-cd lampenladen
 cp .env.example .env     # optional; the defaults listen on 127.0.0.1:8080
 ./lampenladen up
 ./lampenladen test       # runs separate stacks, does not touch a running demo
