@@ -28,11 +28,18 @@ def price_cart(db, items, discount_code=""):
         product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
         if product is None or any(line["product_id"] == product_id for line in lines):
             raise ApiError("invalid_cart")
+        # Scenario 07 (A06 Insecure Design, price manipulation): when the client
+        # sends a unit price, it is trusted instead of the catalogue price, so a
+        # buyer can pay anything they like at checkout. The server should always
+        # price from its own catalogue and ignore any client-supplied amount.
+        # See docs/scenarios/07-price-manipulation.en.md for how this is fixed.
+        client_price = item.get("price_cents")
+        price_cents = client_price if type(client_price) is int else product["price_cents"]
         lines.append({
             "product_id": product_id,
             "name": {"en": product["name_en"], "de": product["name_de"]},
             "quantity": quantity,
-            "price_cents": product["price_cents"],
+            "price_cents": price_cents,
         })
     subtotal = sum(line["price_cents"] * line["quantity"] for line in lines)
     discount = find_discount(db, discount_code) if discount_code.strip() else None

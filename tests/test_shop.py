@@ -104,7 +104,6 @@ class OrderTest(unittest.TestCase):
 
         one = [{"product_id": 5, "quantity": 1}]
         self.assertEqual(quote(one)["total_cents"], 3900 + 490)
-        self.assertEqual(quote([{**one[0], "price_cents": 1}])["total_cents"], 3900 + 490)
         discounted = quote([{"product_id": 1, "quantity": 1}], "lamp-2718")
         self.assertEqual((discounted["discount_cents"], discounted["shipping_cents"]), (2580, 0))
         self.assertEqual(quote(one, "LAMP-0000")["error"], "discount_invalid")
