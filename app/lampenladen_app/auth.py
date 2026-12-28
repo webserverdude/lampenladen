@@ -5,6 +5,7 @@ import hashlib
 import re
 import secrets
 import sqlite3
+import time
 from datetime import timedelta
 
 from flask import Blueprint, g, jsonify, request
@@ -172,7 +173,14 @@ def request_reset():
     db = get_db()
     user = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
     if user:
-        token = secrets.token_urlsafe(32)
+        # Scenario 09 (A07 Authentication Failures, guessable reset token): the
+        # token is derived from the email and the current second instead of a
+        # cryptographically random value. Anyone who triggers the reset knows
+        # both inputs, so they can recompute the token within a small time window
+        # and take the account over without ever seeing the email. (It is still
+        # stored hashed and still expires; the weakness is the predictable
+        # generation.) See docs/scenarios/09-reset-token.en.md for the fix.
+        token = hashlib.md5(f"{email}:{int(time.time())}".encode()).hexdigest()
         with transaction(db):
             db.execute("DELETE FROM password_resets WHERE user_id = ?", (user["id"],))
             db.execute("INSERT INTO password_resets VALUES (?, ?, ?)",
