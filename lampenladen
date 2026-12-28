@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Control script for the lampenladen demo shop. Standard library only."""
 
+import concurrent.futures
 import ipaddress
 import os
 import pathlib
@@ -95,20 +96,32 @@ def database_command(command, settings):
     return compose(*how, "python", "-m", "lampenladen_app.manage", command, settings=settings)
 
 
+# Every Compose stack needs three Docker networks, and some test files bring up
+# several stacks. Running all files at once exhausts Docker's address pool
+# ("all predefined address pools have been fully subnetted"), so cap how many
+# run in parallel. Four keeps the peak network count well under the default pool
+# while still running the suite concurrently.
+TEST_PARALLELISM = 4
+
+
 def run_tests():
-    """Build once, then run every test file in its own process, in parallel."""
+    """Build once, then run every test file in its own process, a few at a time."""
     if compose("build", "--quiet", settings=load_settings()):
         return 1
     env = {**os.environ, "LAMPENLADEN_IMAGES_BUILT": "1", "PYTHONDONTWRITEBYTECODE": "1"}
-    runs = [(path.stem, subprocess.Popen([sys.executable, "-m", "unittest", path.stem], cwd=ROOT / "tests", env=env,
-                                         text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
-            for path in sorted((ROOT / "tests").glob("test_*.py"))]
+    paths = sorted((ROOT / "tests").glob("test_*.py"))
+
+    def run_one(path):
+        result = subprocess.run([sys.executable, "-m", "unittest", path.stem], cwd=ROOT / "tests", env=env,
+                                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        return path.stem, result.returncode, result.stdout
+
     failed = 0
-    for name, process in runs:
-        output = process.communicate()[0]
-        failed += process.returncode != 0
-        print(f"== {name}: {'FAILED' if process.returncode else 'ok'}\n{output}")
-    print(f"{failed} of {len(runs)} test files failed" if failed else "All tests passed")
+    with concurrent.futures.ThreadPoolExecutor(max_workers=TEST_PARALLELISM) as pool:
+        for name, returncode, output in pool.map(run_one, paths):
+            failed += returncode != 0
+            print(f"== {name}: {'FAILED' if returncode else 'ok'}\n{output}")
+    print(f"{failed} of {len(paths)} test files failed" if failed else "All tests passed")
     return 1 if failed else 0
 
 
