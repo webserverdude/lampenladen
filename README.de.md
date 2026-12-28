@@ -17,32 +17,62 @@ nicht umgesetzt.
 
 ## Voraussetzungen
 
-- Ubuntu 26.04 mit **Rootless**-Docker, Compose und Buildx. `slirp4netns` muss
-  Netzwerktreiber *und* Porttreiber sein, sonst sieht das Gateway die echten
-  Client-Adressen nicht. In
-  `~/.config/systemd/user/docker.service.d/override.conf`:
+- Eine dedizierte **Ubuntu-26.04-VM**, fern vom öffentlichen Internet. Der Shop
+  ist absichtlich verwundbar, also niemals über ein vertrauenswürdiges Netz
+  hinaus erreichbar machen.
+- **Rootless**-Docker-Engine 29+, mit den Plugins Compose v2 und Buildx sowie
+  den Rootless-Voraussetzungen. Unter Ubuntu:
 
   ```
-  [Service]
-  Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
-  Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=slirp4netns"
+  sudo apt install docker.io docker-compose-v2 docker-buildx \
+       uidmap slirp4netns rootlesskit dbus-user-session
   ```
-- Python 3 auf der VM für das Steuerskript (keine weiteren Pakete)
+- **Python 3** (unter Ubuntu bereits vorhanden) für das Steuerskript
+  `./lampenladen`. Weitere Pakete sind nicht nötig.
+
+## Rootless-Docker einrichten
+
+Als der normale Benutzer ausführen, dem der Shop gehört, niemals als root:
+
+```
+# Rootless-Daemon für den Benutzer installieren und starten.
+/usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh install
+systemctl --user enable --now docker
+sudo loginctl enable-linger "$USER"      # läuft weiter ohne aktive Anmeldung
+
+# slirp4netns als Netzwerk- UND Porttreiber nutzen, damit das Gateway die echte
+# Client-Adresse sieht. Der Standard-Porttreiber (builtin) verbirgt sie hinter
+# SNAT, was die ACL und die X-Forwarded-For-Behandlung brechen würde.
+mkdir -p ~/.config/systemd/user/docker.service.d
+cat > ~/.config/systemd/user/docker.service.d/override.conf <<'EOF'
+[Service]
+Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
+Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=slirp4netns"
+EOF
+systemctl --user daemon-reload
+systemctl --user restart docker
+
+docker info | grep -i rootless           # sollte "rootless" ausgeben
+```
 
 ## Bedienung
 
 ```
-cp .env.example .env    # optional, Standard ist 127.0.0.1:8080
+git clone <repository-url> lampenladen
+cd lampenladen
+cp .env.example .env     # optional, Standard ist 127.0.0.1:8080
 ./lampenladen up
-./lampenladen test      # nutzt eigene Container, eine laufende Demo bleibt unberührt
-./lampenladen outbox    # zeigt simulierte Mails, etwa Links zum Zurücksetzen des Passworts
-./lampenladen reset     # stellt die Ausgangsdaten wieder her und meldet alle ab
-./lampenladen down      # stoppt den Shop, die Daten bleiben erhalten
+./lampenladen test       # nutzt eigene Container, eine laufende Demo bleibt unberührt
+./lampenladen outbox     # zeigt simulierte Mails, etwa Links zum Zurücksetzen des Passworts
+./lampenladen reset      # stellt die Ausgangsdaten wieder her und meldet alle ab
+./lampenladen down       # stoppt den Shop, die Daten bleiben erhalten
 ```
 
-Um den Shop von einem anderen Rechner aus zu öffnen, während er auf Loopback
-lauscht, einen SSH-Tunnel verwenden: `ssh -L 8080:127.0.0.1:8080 <user>@<vm>`,
-dann http://127.0.0.1:8080/.
+Um einen auf Loopback lauschenden Shop von einem anderen Rechner zu öffnen,
+einen SSH-Tunnel verwenden: `ssh -L 8080:127.0.0.1:8080 <user>@<vm>`, dann
+http://127.0.0.1:8080/. Um ihn stattdessen direkt im Netz anzubieten,
+`LISTEN_ADDR` in `.env` auf die private IP der VM setzen — siehe
+[Netzwerkeinstellungen](#netzwerkeinstellungen-env).
 
 ## Demo-Konten
 

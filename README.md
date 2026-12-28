@@ -15,31 +15,60 @@ described in its documentation, not implemented.
 
 ## Requirements
 
-- Ubuntu 26.04 with **rootless** Docker, Compose and Buildx. `slirp4netns` must
-  be the network driver *and* the port driver, otherwise the gateway cannot see
-  real client addresses. In
-  `~/.config/systemd/user/docker.service.d/override.conf`:
+- A dedicated **Ubuntu 26.04 VM**, kept off the public internet. The shop is
+  intentionally vulnerable, so never expose it beyond a trusted network.
+- **Rootless** Docker Engine 29+, with the Compose v2 and Buildx plugins and the
+  rootless prerequisites. On Ubuntu:
 
   ```
-  [Service]
-  Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
-  Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=slirp4netns"
+  sudo apt install docker.io docker-compose-v2 docker-buildx \
+       uidmap slirp4netns rootlesskit dbus-user-session
   ```
-- Python 3 on the VM, for the control script (no extra packages)
+- **Python 3** (already present on Ubuntu) for the `./lampenladen` control
+  script. No other packages are needed.
+
+## Rootless Docker setup
+
+Run these as the normal user that will own the shop, never as root:
+
+```
+# Install and start the rootless daemon for your user.
+/usr/share/docker.io/contrib/dockerd-rootless-setuptool.sh install
+systemctl --user enable --now docker
+sudo loginctl enable-linger "$USER"      # keep it running with no active login
+
+# Use slirp4netns as the network AND the port driver, so the gateway sees the
+# real client address. The default builtin port driver hides it behind SNAT,
+# which would break the ACL and the X-Forwarded-For handling.
+mkdir -p ~/.config/systemd/user/docker.service.d
+cat > ~/.config/systemd/user/docker.service.d/override.conf <<'EOF'
+[Service]
+Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_NET=slirp4netns"
+Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_PORT_DRIVER=slirp4netns"
+EOF
+systemctl --user daemon-reload
+systemctl --user restart docker
+
+docker info | grep -i rootless           # should print "rootless"
+```
 
 ## Usage
 
 ```
-cp .env.example .env    # optional, the defaults listen on 127.0.0.1:8080
+git clone <repository-url> lampenladen
+cd lampenladen
+cp .env.example .env     # optional; the defaults listen on 127.0.0.1:8080
 ./lampenladen up
-./lampenladen test      # runs separate stacks, does not touch a running demo
-./lampenladen outbox    # shows simulated mails, such as password reset links
-./lampenladen reset     # restores the seed data and logs everyone out
-./lampenladen down      # stops the shop, keeps the data
+./lampenladen test       # runs separate stacks, does not touch a running demo
+./lampenladen outbox     # shows simulated mails, such as password reset links
+./lampenladen reset      # restores the seed data and logs everyone out
+./lampenladen down       # stops the shop, keeps the data
 ```
 
-To open the shop from another computer while it listens on loopback, use an SSH
+To reach a shop that listens on loopback from another computer, use an SSH
 tunnel: `ssh -L 8080:127.0.0.1:8080 <user>@<vm>`, then http://127.0.0.1:8080/.
+To serve it on the network directly instead, set `LISTEN_ADDR` to the VM's
+private IP in `.env` — see [Network settings](#network-settings-env).
 
 ## Demo accounts
 
