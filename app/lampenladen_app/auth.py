@@ -107,6 +107,13 @@ def register():
 
 @bp.post("/login")
 def login():
+    # Scenario 08 (A07 Authentication Failures, credential stuffing): login has
+    # no rate limit, no account lock-out and no bot defence, so an attacker can
+    # replay a leaked email/password list at any speed until reused credentials
+    # let them in. (The uniform "login_failed" response and the dummy-hash
+    # comparison below do prevent account enumeration, which is deliberate.) The
+    # missing anti-automation controls are the flaw; see
+    # docs/scenarios/08-credential-stuffing.en.md for how this would be fixed.
     data = json_body()
     email, password = email_field(data), password_field(data)
     user = get_db().execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
