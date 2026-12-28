@@ -69,7 +69,7 @@ Dauerhaftigkeit in `~/.bashrc` eintragen).
 ## Bedienung
 
 ```
-git clone <repository-url> lampenladen
+git clone https://github.com/webserverdude/lampenladen.git
 cd lampenladen
 cp .env.example .env     # optional, Standard ist 127.0.0.1:8080
 ./lampenladen up

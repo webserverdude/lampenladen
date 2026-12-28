@@ -66,7 +66,7 @@ persist them).
 ## Usage
 
 ```
-git clone <repository-url> lampenladen
+git clone https://github.com/webserverdude/lampenladen.git
 cd lampenladen
 cp .env.example .env     # optional; the defaults listen on 127.0.0.1:8080
 ./lampenladen up
