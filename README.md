@@ -89,6 +89,42 @@ optional base URL and targets only this shop).
 The coverage column is a reasoned estimate only; no WAF is connected to this
 demo, so each rating should be confirmed against the WAF you actually use.
 
+## Postman
+
+The exploits are also available as a Postman collection, mirroring the
+`scenarios/` scripts, in [`postman/`](postman/):
+
+- `lampenladen-exploits.postman_collection.json` — one folder per scenario
+- `lampenladen-local.postman_environment.json` — variables, including the demo
+  logins
+- `discount-codes.json` — Collection Runner data for scenario 06 (regenerate
+  with `python3 postman/make-discount-data.py`)
+
+Import both JSON files into Postman, select the **Lampenladen (local)**
+environment, and set `baseUrl` to your running shop (default
+`http://127.0.0.1:8080`). Most requests run on their own; two expect the
+Collection Runner with a data file:
+
+- **Scenario 06 (discount-code guessing)** — run the "Probe a discount code"
+  request with `postman/discount-codes.json`, which supplies the `{{discountCode}}`
+  values `LAMP-0000` … `LAMP-9999`.
+- **Scenario 08 (credential stuffing)** — run the "Login attempt" request with
+  your own credentials list: a CSV or JSON data file with `stuffEmail` and
+  `stuffPassword` columns. None is shipped; supply the list you are authorised
+  to test.
+
+From the command line, [newman](https://github.com/postmanlabs/newman) runs the
+same collection:
+
+```
+newman run postman/lampenladen-exploits.postman_collection.json \
+  -e postman/lampenladen-local.postman_environment.json \
+  -d postman/discount-codes.json
+```
+
+Use these only for authorized testing against your own demo instance, never
+against systems you do not own.
+
 ## Network settings (`.env`)
 
 - `LISTEN_ADDR`: `127.0.0.1` (default) or the private RFC1918 address of the VM,

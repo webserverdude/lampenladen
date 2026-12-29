@@ -97,6 +97,42 @@ Die Abdeckungsspalte ist nur eine begründete Schätzung; an diese Demo ist kein
 WAF angeschlossen, daher sollte jede Bewertung an der tatsächlich eingesetzten
 WAF bestätigt werden.
 
+## Postman
+
+Die Exploits gibt es auch als Postman-Collection, die die `scenarios/`-Skripte
+spiegelt, in [`postman/`](postman/):
+
+- `lampenladen-exploits.postman_collection.json` — ein Ordner je Szenario
+- `lampenladen-local.postman_environment.json` — Variablen, einschließlich der
+  Demo-Logins
+- `discount-codes.json` — Collection-Runner-Daten für Szenario 06 (neu erzeugen
+  mit `python3 postman/make-discount-data.py`)
+
+Beide JSON-Dateien in Postman importieren, die Umgebung **Lampenladen (local)**
+auswählen und `baseUrl` auf den laufenden Shop setzen (Standard
+`http://127.0.0.1:8080`). Die meisten Requests laufen eigenständig; zwei
+erwarten den Collection Runner mit einer Datendatei:
+
+- **Szenario 06 (Raten von Rabattcodes)** — den Request „Probe a discount code“
+  mit `postman/discount-codes.json` ausführen, das die `{{discountCode}}`-Werte
+  `LAMP-0000` … `LAMP-9999` liefert.
+- **Szenario 08 (Credential Stuffing)** — den Request „Login attempt“ mit einer
+  eigenen Zugangsdatenliste ausführen: eine CSV- oder JSON-Datendatei mit den
+  Spalten `stuffEmail` und `stuffPassword`. Es wird keine mitgeliefert; die
+  Liste beisteuern, zu deren Test man berechtigt ist.
+
+Auf der Kommandozeile führt [newman](https://github.com/postmanlabs/newman) die
+gleiche Collection aus:
+
+```
+newman run postman/lampenladen-exploits.postman_collection.json \
+  -e postman/lampenladen-local.postman_environment.json \
+  -d postman/discount-codes.json
+```
+
+Nur für autorisierte Tests gegen die eigene Demo-Instanz verwenden, niemals
+gegen Systeme, die einem nicht gehören.
+
 ## Netzwerkeinstellungen (`.env`)
 
 - `LISTEN_ADDR`: `127.0.0.1` (Standard) oder die private RFC1918-Adresse der VM,
