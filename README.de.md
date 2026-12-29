@@ -123,6 +123,27 @@ zeigt der Start eine deutliche Warnung.
 
 Der Shop spricht unverschlüsseltes HTTP; TLS endet an der WAF.
 
+## API-Spezifikation (OpenAPI)
+
+Die API ist in OpenAPI 3.0.3 beschrieben, in
+[`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
+Ein laufender Shop liefert die Datei auch unter `/static/openapi.json` aus. Sie
+lässt sich in eine WAF importieren, die OpenAPI unterstützt. Sie umfasst nur Pfade
+unter `/api/`; die WAF darf das Frontend (`/` und `/static/`) also nicht als
+unbekannt blocken.
+
+Die Spezifikation beschreibt die beabsichtigte API, nicht die Schwachstellen. Zwei
+Dinge fehlen mit Absicht:
+
+- `GET /api/debug` ([Szenario 05](docs/scenarios/05-security-misconfiguration.de.md)),
+  das dadurch ein undokumentierter „Shadow“-Endpunkt ist.
+- `price_cents` in den Warenkorbpositionen einer Anfrage
+  ([Szenario 07](docs/scenarios/07-price-manipulation.de.md)). Anfragen erlauben
+  keine zusätzlichen Felder.
+
+Der Shop selbst setzt die Spezifikation nicht durch. Bei direktem Zugriff
+funktionieren daher weiterhin alle Exploits.
+
 ## Architektur
 
 - **gateway** (nginx): der einzige veröffentlichte Port. Setzt die Zugriffsliste durch.

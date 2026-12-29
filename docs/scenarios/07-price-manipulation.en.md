@@ -95,5 +95,11 @@ Neither rate limiting nor bot detection helps, because a single ordinary-looking
 request does the damage. This flaw must be fixed in the application's design;
 there is no edge control that substitutes for server-authoritative pricing.
 
+**With the OpenAPI spec:** the reasoning above assumes a WAF that does not know
+the API contract. The [OpenAPI spec](../../app/lampenladen_app/static/openapi.json)
+defines no `price_cents` in requests and allows no additional fields. A WAF that
+enforces it may reject this exploit, although it still does not know the right
+price. That may change this estimate; it has not been tested.
+
 > **Not yet verified.** No WAF is connected to this demo. The rating is a
 > reasoned estimate and should be confirmed against the WAF you actually use.

@@ -114,6 +114,26 @@ a clear warning.
 
 The shop speaks plain HTTP; the WAF terminates TLS.
 
+## API specification (OpenAPI)
+
+The API is described in OpenAPI 3.0.3 in
+[`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
+A running shop also serves it at `/static/openapi.json`. You can import the file
+into a WAF that supports OpenAPI. It covers only paths below `/api/`, so do not
+let the WAF block the frontend (`/` and `/static/`) as unknown.
+
+The spec describes the intended API, not the flaws. Two things are left out on
+purpose:
+
+- `GET /api/debug` ([scenario 05](docs/scenarios/05-security-misconfiguration.en.md)),
+  which makes it an undocumented "shadow" endpoint.
+- `price_cents` in the cart items of a request
+  ([scenario 07](docs/scenarios/07-price-manipulation.en.md)). Request bodies
+  allow no additional fields.
+
+The shop itself does not enforce the spec, so all exploits still work when it is
+accessed directly.
+
 ## Architecture
 
 - **gateway** (nginx): the only published port. Enforces the ACL.

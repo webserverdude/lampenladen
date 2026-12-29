@@ -100,6 +100,14 @@ einzige, ganz normal aussehende Anfrage richtet den Schaden an. Diese Lücke mus
 im Design der Anwendung behoben werden; es gibt keine Edge-Kontrolle, die
 serverseitig maßgebliche Preise ersetzt.
 
+**Mit der OpenAPI-Spezifikation:** Die Begründung oben geht von einer WAF aus, die
+den API-Vertrag nicht kennt. Die
+[OpenAPI-Spezifikation](../../app/lampenladen_app/static/openapi.json) definiert in
+Anfragen kein `price_cents` und erlaubt keine zusätzlichen Felder. Eine WAF, die
+sie durchsetzt, weist diesen Exploit möglicherweise ab, auch wenn sie den
+richtigen Preis weiterhin nicht kennt. Das kann diese Schätzung ändern; getestet
+ist es nicht.
+
 > **Noch nicht verifiziert.** An diese Demo ist keine WAF angeschlossen. Die
 > Bewertung ist eine begründete Schätzung und sollte an der tatsächlich
 > eingesetzten WAF bestätigt werden.

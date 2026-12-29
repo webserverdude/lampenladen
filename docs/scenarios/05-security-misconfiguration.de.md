@@ -104,6 +104,12 @@ andere Debug- oder Admin-Pfade, anders benannte Diagnose-Endpunkte oder ein im
 Debug-Modus laufendes Framework nicht. Das Blocken einer URL ist ein Notbehelf,
 keine Lösung; der Endpunkt darf gar nicht erst offen sein.
 
+**Mit der OpenAPI-Spezifikation:** `GET /api/debug` fehlt absichtlich in der
+[OpenAPI-Spezifikation](../../app/lampenladen_app/static/openapi.json). Eine WAF, die
+die Spezifikation durchsetzt und undokumentierte Endpunkte blockt, stoppt diese
+Anfrage möglicherweise, ohne dass jemand den Pfad vorher identifizieren muss. Das
+kann diese Schätzung ändern; getestet ist es nicht.
+
 > **Noch nicht verifiziert.** An diese Demo ist keine WAF angeschlossen. Die
 > Bewertung ist eine begründete Schätzung und sollte an der tatsächlich
 > eingesetzten WAF bestätigt werden.

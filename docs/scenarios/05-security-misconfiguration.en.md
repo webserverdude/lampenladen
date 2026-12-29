@@ -99,5 +99,11 @@ admin paths, differently named diagnostics endpoints, or a framework left in
 debug mode. Blocking one URL is a stop-gap, not a remedy; the endpoint must not
 be exposed in the first place.
 
+**With the OpenAPI spec:** `GET /api/debug` is deliberately missing from the
+[OpenAPI spec](../../app/lampenladen_app/static/openapi.json). A WAF that enforces the
+spec and blocks undocumented endpoints may stop this request without anyone
+having to identify the path first. That may change this estimate; it has not
+been tested.
+
 > **Not yet verified.** No WAF is connected to this demo. The rating is a
 > reasoned estimate and should be confirmed against the WAF you actually use.
