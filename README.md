@@ -99,6 +99,8 @@ The exploits are also available as a Postman collection, mirroring the
   logins
 - `discount-codes.json` — Collection Runner data for scenario 06 (regenerate
   with `python3 postman/make-discount-data.py`)
+- `credential-list.json` — Collection Runner data for scenario 08, a fake
+  "leaked" list (regenerate with `python3 postman/make-credential-list.py`)
 
 Import both JSON files into Postman, select the **Lampenladen (local)**
 environment, and set `baseUrl` to your running shop (default
@@ -109,9 +111,10 @@ Collection Runner with a data file:
   request with `postman/discount-codes.json`, which supplies the `{{discountCode}}`
   values `LAMP-0000` … `LAMP-9999`.
 - **Scenario 08 (credential stuffing)** — run the "Login attempt" request with
-  your own credentials list: a CSV or JSON data file with `stuffEmail` and
-  `stuffPassword` columns. None is shipped; supply the list you are authorised
-  to test.
+  `postman/credential-list.json`, a deterministic fake "leaked" list whose rows
+  supply the `{{stuffEmail}}`/`{{stuffPassword}}` values. Four rows are the demo
+  customers' real passwords, so those accounts are taken over. Replace the file
+  with your own list (same columns) to test credentials you are authorised to.
 
 From the command line, [newman](https://github.com/postmanlabs/newman) runs the
 same collection:
@@ -119,7 +122,7 @@ same collection:
 ```
 newman run postman/lampenladen-exploits.postman_collection.json \
   -e postman/lampenladen-local.postman_environment.json \
-  -d postman/discount-codes.json
+  -d postman/discount-codes.json      # scenario 06; use -d postman/credential-list.json for scenario 08
 ```
 
 Use these only for authorized testing against your own demo instance, never

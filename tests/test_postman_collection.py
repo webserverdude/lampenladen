@@ -8,6 +8,7 @@ the variable name that the collection's scenario 06 request fills in.
 Standard library only; it needs no containers.
 """
 
+import ast
 import json
 import pathlib
 import re
@@ -18,6 +19,25 @@ POSTMAN = ROOT / "postman"
 COLLECTION = json.loads((POSTMAN / "lampenladen-exploits.postman_collection.json").read_text())
 SPEC = json.loads((ROOT / "app/lampenladen_app/static/openapi.json").read_text())
 METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
+
+
+def seed_users():
+    """(email, password, is_admin) for every demo user, read from seed.py."""
+    tree = ast.parse((ROOT / "app/lampenladen_app/seed.py").read_text())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and node.targets[0].id == "USERS":
+            return [(row[0], row[1], bool(row[4])) for row in ast.literal_eval(node.value)]
+    raise AssertionError("USERS not found in seed.py")
+
+
+def folder_body_variables(prefix):
+    """The {{variables}} used in the request bodies of one scenario folder."""
+    variables = set()
+    for folder, item in requests(COLLECTION["item"]):
+        if folder.startswith(prefix):
+            body = item["request"].get("body", {}).get("raw", "")
+            variables |= set(re.findall(r"\{\{(\w+)\}\}", body))
+    return variables
 
 # Requests that are not API paths in the spec, with why each is allowed.
 SHADOW = {("GET", "/api/debug")}          # scenario 05: undocumented on purpose
@@ -70,11 +90,7 @@ class PostmanCollectionTest(unittest.TestCase):
         self.assertNotIn(("GET", "/api/debug"), documented)
 
     def test_scenario_06_data_file_matches_the_collection_variable(self):
-        variables = set()
-        for folder, item in requests(COLLECTION["item"]):
-            if folder.startswith("06"):
-                body = item["request"].get("body", {}).get("raw", "")
-                variables |= set(re.findall(r"\{\{(\w+)\}\}", body))
+        variables = folder_body_variables("06")
         self.assertEqual(variables, {"discountCode"}, "scenario 06 request variable changed")
 
         rows = json.loads((POSTMAN / "discount-codes.json").read_text())
@@ -84,6 +100,29 @@ class PostmanCollectionTest(unittest.TestCase):
         self.assertEqual(keys, variables, "data file columns differ from the request variable")
         self.assertEqual(rows[0]["discountCode"], "LAMP-0000")
         self.assertEqual(rows[-1]["discountCode"], "LAMP-9999")
+
+    def test_scenario_08_data_file_matches_the_collection_and_seed(self):
+        variables = folder_body_variables("08")
+        self.assertEqual(variables, {"stuffEmail", "stuffPassword"}, "scenario 08 request variables changed")
+
+        rows = json.loads((POSTMAN / "credential-list.json").read_text())
+        self.assertIsInstance(rows, list)
+        self.assertTrue(all(isinstance(row, dict) for row in rows))
+        keys = {key for row in rows for key in row}
+        self.assertEqual(keys, variables, "data file columns differ from the request variables")
+
+        pairs = {(row["stuffEmail"], row["stuffPassword"]) for row in rows}
+        users = seed_users()
+        # Every ordinary customer's real credentials must be in the list, so a
+        # seed password change that breaks the attack makes this test fail.
+        customers = [(email, password) for email, password, admin in users if not admin]
+        self.assertTrue(customers, "no non-admin users in seed")
+        missing = [email for email, password in customers if (email, password) not in pairs]
+        self.assertEqual(missing, [], "working customer credentials missing from the list")
+        # The admin's real credentials must not be there: stuffing targets users.
+        admin = [(email, password) for email, password, is_admin in users if is_admin]
+        self.assertEqual([pair for pair in admin if pair in pairs], [],
+                         "admin credentials must not be in the stuffing list")
 
 
 if __name__ == "__main__":

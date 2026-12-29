@@ -107,6 +107,8 @@ spiegelt, in [`postman/`](postman/):
   Demo-Logins
 - `discount-codes.json` — Collection-Runner-Daten für Szenario 06 (neu erzeugen
   mit `python3 postman/make-discount-data.py`)
+- `credential-list.json` — Collection-Runner-Daten für Szenario 08, eine
+  erfundene „geleakte“ Liste (neu erzeugen mit `python3 postman/make-credential-list.py`)
 
 Beide JSON-Dateien in Postman importieren, die Umgebung **Lampenladen (local)**
 auswählen und `baseUrl` auf den laufenden Shop setzen (Standard
@@ -116,10 +118,12 @@ erwarten den Collection Runner mit einer Datendatei:
 - **Szenario 06 (Raten von Rabattcodes)** — den Request „Probe a discount code“
   mit `postman/discount-codes.json` ausführen, das die `{{discountCode}}`-Werte
   `LAMP-0000` … `LAMP-9999` liefert.
-- **Szenario 08 (Credential Stuffing)** — den Request „Login attempt“ mit einer
-  eigenen Zugangsdatenliste ausführen: eine CSV- oder JSON-Datendatei mit den
-  Spalten `stuffEmail` und `stuffPassword`. Es wird keine mitgeliefert; die
-  Liste beisteuern, zu deren Test man berechtigt ist.
+- **Szenario 08 (Credential Stuffing)** — den Request „Login attempt“ mit
+  `postman/credential-list.json` ausführen, einer deterministischen, erfundenen
+  „geleakten“ Liste, deren Zeilen die `{{stuffEmail}}`/`{{stuffPassword}}`-Werte
+  liefern. Vier Zeilen sind die echten Passwörter der Demo-Kunden, deren Konten
+  dadurch übernommen werden. Die Datei durch eine eigene Liste (gleiche Spalten)
+  ersetzen, um Zugangsdaten zu testen, zu deren Prüfung man berechtigt ist.
 
 Auf der Kommandozeile führt [newman](https://github.com/postmanlabs/newman) die
 gleiche Collection aus:
@@ -127,7 +131,7 @@ gleiche Collection aus:
 ```
 newman run postman/lampenladen-exploits.postman_collection.json \
   -e postman/lampenladen-local.postman_environment.json \
-  -d postman/discount-codes.json
+  -d postman/discount-codes.json      # Szenario 06; für Szenario 08: -d postman/credential-list.json
 ```
 
 Nur für autorisierte Tests gegen die eigene Demo-Instanz verwenden, niemals
