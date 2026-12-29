@@ -225,6 +225,8 @@ flowchart LR
     linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
 ```
 
+Wie der Container app intern arbeitet, steht unter [Im Inneren des Containers app](docs/app-container.de.md).
+
 ## Manuelle Einrichtung (falls das Skript fehlschlägt oder eine Installation von Hand gewünscht ist)
 
 Diese Befehle bewirken dasselbe wie das Skript. Sie helfen, wenn es sich nicht

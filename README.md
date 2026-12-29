@@ -214,6 +214,8 @@ flowchart LR
     linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
 ```
 
+For how the app container works internally, see [the app container](docs/app-container.en.md).
+
 ## Manual setup (if the script fails or you prefer to install by hand)
 
 These commands do the same as the script. Use them if you cannot run it, or to
