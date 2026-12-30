@@ -70,7 +70,8 @@ docker compose logs app
 ```
 
 Under parallel load, as in scenario 06, several entries can end up on the same
-line. Tools that evaluate this log line by line would miscount them.
+line. Tools that evaluate this log line by line would miscount them. For what each
+log contains and how long it is kept, see [Logging](../../README.md#logging).
 
 ### How it would be fixed
 This demo keeps the gap in place on purpose, so the code is not changed. A real

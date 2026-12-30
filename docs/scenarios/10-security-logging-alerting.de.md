@@ -76,7 +76,8 @@ docker compose logs app
 
 Unter paralleler Last wie in Szenario 06 können mehrere Einträge in derselben
 Zeile landen. Werkzeuge, die das Protokoll zeilenweise auswerten, würden falsch
-zählen.
+zählen. Was jedes Protokoll enthält und wie lange es erhalten bleibt, steht unter
+[Protokollierung](../../README.de.md#protokollierung).
 
 ### Wie es behoben würde
 Diese Demo lässt die Lücke bewusst bestehen, der Code wird also nicht geändert.

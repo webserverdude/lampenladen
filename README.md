@@ -142,6 +142,33 @@ tunnel: `ssh -L 8080:127.0.0.1:8080 <user>@<vm>`, then http://127.0.0.1:8080/.
 To serve it on the network directly instead, set `LISTEN_ADDR` to the VM's
 private IP in `.env` — see [Network settings](#network-settings-env).
 
+### Logging
+
+Run these in the repository folder, as the user who runs the shop:
+
+```
+docker compose logs app                # requests as the app sees them
+docker compose logs -f -t app          # follow live, with timestamps
+docker compose logs -f -t gateway      # requests as they arrive at the gateway
+docker compose logs -t app > app.log   # save before stopping the shop
+```
+
+- **app:** resolved client address, connecting address (`peer`), raw
+  `X-Forwarded-For`, method, path without the query string, and status.
+- **gateway:** connecting address, `X-Forwarded-For`, the full request line
+  including the query string, and status.
+
+Neither log contains request bodies. An app entry behind a WAF looks like this:
+
+```
+client=203.0.113.9 peer=192.0.2.20 xff='203.0.113.9' GET '/api/products' 200
+```
+
+Each container keeps at most two log files of 5 MB. The logs are lost when the
+container is removed: by `./lampenladen down`, and by every `./lampenladen up`,
+which recreates the containers. A saved `app.log` contains IP addresses, so do
+not commit it.
+
 ## Demo accounts
 
 All people and data are fictitious. The passwords are public and deliberately weak.

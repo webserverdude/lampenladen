@@ -149,6 +149,37 @@ http://127.0.0.1:8080/. Um ihn stattdessen direkt im Netz anzubieten,
 `LISTEN_ADDR` in `.env` auf die private IP der VM setzen — siehe
 [Netzwerkeinstellungen](#netzwerkeinstellungen-env).
 
+### Protokollierung
+
+Diese Befehle im Ordner des Repositorys ausführen, als der Benutzer, der den Shop
+betreibt:
+
+```
+docker compose logs app                # Anfragen aus Sicht der App
+docker compose logs -f -t app          # live mitlesen, mit Zeitstempeln
+docker compose logs -f -t gateway      # Anfragen, wie sie am Gateway ankommen
+docker compose logs -t app > app.log   # vor dem Stoppen des Shops sichern
+```
+
+- **app:** ermittelte Client-Adresse, verbindende Adresse (`peer`),
+  unveränderter Header `X-Forwarded-For`, Methode, Pfad ohne Query-String und
+  Status.
+- **gateway:** verbindende Adresse, `X-Forwarded-For`, die vollständige
+  Anfragezeile samt Query-String und Status.
+
+Keines der beiden Protokolle enthält den Inhalt (Body) der Anfragen. Ein Eintrag
+der App hinter einer WAF sieht so aus:
+
+```
+client=203.0.113.9 peer=192.0.2.20 xff='203.0.113.9' GET '/api/products' 200
+```
+
+Jeder Container behält höchstens zwei Protokolldateien von je 5 MB. Die
+Protokolle gehen verloren, wenn der Container entfernt wird: durch
+`./lampenladen down` und auch durch jedes `./lampenladen up`, denn es legt die
+Container neu an. Eine gesicherte `app.log` enthält IP-Adressen und gehört daher
+nicht in einen Commit.
+
 ## Demo-Konten
 
 Alle Personen und Daten sind erfunden. Die Passwörter sind öffentlich und
