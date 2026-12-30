@@ -184,7 +184,11 @@ for card details.
 
 The API is described in OpenAPI 3.0.3 in
 [`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
-A running shop also serves it at `/static/openapi.json`. You can import the file
+
+A running shop also serves it at
+`http://<ip-address>:<port>/static/openapi.json` (default port: 8080).
+
+You can import the file
 into a WAF that supports OpenAPI. It covers only paths below `/api/`, so do not
 let the WAF block the frontend (`/` and `/static/`) as unknown.
 

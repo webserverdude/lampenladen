@@ -196,7 +196,11 @@ nach Kartendaten.
 
 Die API ist in OpenAPI 3.0.3 beschrieben, in
 [`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
-Ein laufender Shop liefert die Datei auch unter `/static/openapi.json` aus. Sie
+
+Ein laufender Shop liefert die Datei auch unter
+`http://<IP-Adresse>:<Port>/static/openapi.json` aus (Standard-Port: 8080).
+
+Sie
 lässt sich in eine WAF importieren, die OpenAPI unterstützt. Sie umfasst nur Pfade
 unter `/api/`; die WAF darf das Frontend (`/` und `/static/`) also nicht als
 unbekannt blocken.
