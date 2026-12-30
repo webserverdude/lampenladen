@@ -68,18 +68,13 @@ def validate(settings):
     if settings["ACL_ENABLED"] not in ("true", "false"):
         raise ConfigError("ACL_ENABLED must be true or false")
     check_networks("ACL_ALLOW", settings["ACL_ALLOW"])
-    waf = check_networks("TRUSTED_WAF_ADDRS", settings["TRUSTED_WAF_ADDRS"])
+    check_networks("TRUSTED_WAF_ADDRS", settings["TRUSTED_WAF_ADDRS"])
 
     warnings = []
     if not loopback and settings["ACL_ENABLED"] == "false":
         warnings.append(
             "This intentionally vulnerable shop is reachable from the network and the ACL is OFF.\n"
             "Anyone who can reach this address can attack it. Set ACL_ENABLED=true to restrict access."
-        )
-    if not loopback and not waf:
-        warnings.append(
-            "TRUSTED_WAF_ADDRS is empty, so X-Forwarded-For is ignored.\n"
-            "Behind a WAF, all visitors would share one rate limit."
         )
     return warnings
 

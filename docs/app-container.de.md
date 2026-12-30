@@ -96,8 +96,9 @@ Beide Schritte stehen in `app/lampenladen_app/__init__.py`.
 - Setzt `Content-Security-Policy`, `X-Content-Type-Options: nosniff` und
   `Referrer-Policy: same-origin`.
 - Setzt `Cache-Control: no-store`, außer für `/api/images/*`.
-- Schreibt eine Zeile mit Client-Adresse, Methode, Pfad und Status ins
-  Zugriffsprotokoll, außer für `/api/health`.
+- Schreibt eine Zeile mit der ermittelten Client-Adresse, der verbindenden
+  Adresse, dem unveränderten Header `X-Forwarded-For`, Methode, Pfad und Status
+  ins Zugriffsprotokoll, außer für `/api/health`.
 
 ## Blueprints und Routen
 

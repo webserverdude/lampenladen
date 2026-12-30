@@ -41,11 +41,13 @@ class ValidateTest(unittest.TestCase):
         with self.assertRaises(cli.ConfigError):
             cli.validate({**cli.DEFAULTS, "LISTEN_ADDR": "172.31.255.254"})
 
-    def test_private_address_warns_about_acl_and_waf(self):
+    def test_private_address_warns_about_acl_only(self):
         for address in ("10.1.2.3", "172.16.0.1", "192.168.1.1"):
-            self.assertEqual(len(self.check(LISTEN_ADDR=address)), 2)
-        self.assertEqual(self.check(LISTEN_ADDR="10.1.2.3", ACL_ENABLED="true",
-                                    TRUSTED_WAF_ADDRS="192.0.2.20"), [])
+            with self.subTest(address):
+                warnings = self.check(LISTEN_ADDR=address)
+                self.assertEqual(len(warnings), 1)
+                self.assertIn("the ACL is OFF", warnings[0])
+        self.assertEqual(self.check(LISTEN_ADDR="10.1.2.3", ACL_ENABLED="true"), [])
 
     def test_rejects_bad_values(self):
         for bad in ({"LISTEN_PORT": "80"}, {"LISTEN_PORT": "x"}, {"ACL_ENABLED": "yes"},

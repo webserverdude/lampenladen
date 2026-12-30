@@ -108,6 +108,10 @@ access control and the client addresses in the log are correct.
 - `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` counts only for connections from these
   addresses. Without it, all visitors behind a WAF look like one client.
 
+The access log of the `app` container shows the resolved client address
+(`client=`), the address that connected (`peer=`) and the unchecked
+`X-Forwarded-For` header (`xff=`, or `-` if absent).
+
 To serve the shop on the local network without an SSH tunnel, set in `.env`:
 
 ```

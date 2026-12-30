@@ -146,11 +146,26 @@ class AclTest(unittest.TestCase):
 
 
 class ClientAddressTest(unittest.TestCase):
-    def client_for(self, stack, marker, headers):
+    def log_line(self, stack, marker, headers):
         self.assertEqual(get(stack, f"/{marker}", headers), 404)
         lines = [l for l in STACKS[stack].compose("logs", "--no-log-prefix", "app").stdout.splitlines() if marker in l]
         self.assertEqual(len(lines), 1, lines)
-        return lines[0].split()[0].removeprefix("client=")
+        return lines[0]
+
+    def client_for(self, stack, marker, headers):
+        return self.log_line(stack, marker, headers).split()[0].removeprefix("client=")
+
+    def test_log_shows_raw_peer_and_forwarded_for(self):
+        forged = "203.0.113.9, 198.51.100.7 GET '/fake' 200"
+        for stack, marker, headers, client, xff in (
+            ("plain", "t-log-none", {}, LOOPBACK_CLIENT, "-"),
+            ("plain", "t-log-ignored", {"X-Forwarded-For": "203.0.113.9"}, LOOPBACK_CLIENT, "'203.0.113.9'"),
+            ("waf", "t-log-trusted", {"X-Forwarded-For": "203.0.113.9"}, "203.0.113.9", "'203.0.113.9'"),
+            ("plain", "t-log-forged", {"X-Forwarded-For": forged}, LOOPBACK_CLIENT, repr(forged)),
+        ):
+            with self.subTest(marker):
+                self.assertEqual(self.log_line(stack, marker, headers),
+                                 f"client={client} peer={LOOPBACK_CLIENT} xff={xff} GET '/{marker}' 404")
 
     def test_forged_headers_from_untrusted_source(self):
         headers = {"X-Forwarded-For": "203.0.113.9", "X-Gateway-Peer": "203.0.113.9", "X_Gateway_Peer": "203.0.113.9"}

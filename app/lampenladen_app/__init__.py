@@ -44,7 +44,14 @@ def create_app():
         if not request.path.startswith("/api/images/"):
             response.headers["Cache-Control"] = "no-store"
         if request.path != "/api/health":
-            print(f"client={g.client_address} {request.method} {request.path!r} {response.status_code}", flush=True)
+            # peer and xff are the raw inputs behind the resolved client address.
+            # xff is client-controlled, so it is quoted like the path: a forged
+            # value cannot imitate other fields of the line.
+            peer = request.headers.get("X-Gateway-Peer") or request.remote_addr
+            forwarded_for = request.headers.get("X-Forwarded-For")
+            xff = repr(forwarded_for) if forwarded_for else "-"
+            print(f"client={g.client_address} peer={peer} xff={xff} "
+                  f"{request.method} {request.path!r} {response.status_code}", flush=True)
         return response
 
     @app.errorhandler(ApiError)

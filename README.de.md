@@ -114,6 +114,10 @@ Protokoll stimmen.
   Adressen. Ohne diese Angabe wirken alle Besucher hinter einer WAF wie ein
   einziger Client.
 
+Das Zugriffsprotokoll des Containers `app` zeigt die ermittelte Client-Adresse
+(`client=`), die Adresse, die sich verbunden hat (`peer=`), und den ungeprüften
+Header `X-Forwarded-For` (`xff=`, oder `-`, wenn er fehlt).
+
 Um den Shop ohne SSH-Tunnel im lokalen Netz anzubieten, in `.env` setzen:
 
 ```

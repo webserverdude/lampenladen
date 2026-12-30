@@ -95,8 +95,9 @@ Both steps are in `app/lampenladen_app/__init__.py`.
 - Sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff` and
   `Referrer-Policy: same-origin`.
 - Sets `Cache-Control: no-store`, except for `/api/images/*`.
-- Writes an access log line with the client address, method, path and status,
-  except for `/api/health`.
+- Writes an access log line with the resolved client address, the connecting
+  address, the raw `X-Forwarded-For` header, method, path and status, except for
+  `/api/health`.
 
 ## Blueprints and routes
 
