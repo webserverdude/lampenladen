@@ -10,7 +10,7 @@
 Ein Demo-Shop mit Schwachstellen aus den OWASP Top 10:2025. Er zeigt Angriffe,
 wie WAF und Bot-Schutz sie abschwächen können und wo sie an Grenzen stoßen.
 
-**Stand:** Der Shop funktioniert, und alle neun Szenarien aus den OWASP Top
+**Stand:** Der Shop funktioniert, und alle zehn Szenarien aus den OWASP Top
 10:2025 sind vorhanden — siehe [Szenarien](#szenarien). Jedes ist bewusst
 dauerhaft verwundbar; die Behebung wird in seiner Dokumentation beschrieben,
 nicht umgesetzt.
@@ -203,6 +203,7 @@ zielt nur auf diesen Shop).
 | [07](docs/scenarios/07-price-manipulation.de.md) | A06 Insecure Design | Preismanipulation an der Kasse | Nein |
 | [08](docs/scenarios/08-credential-stuffing.de.md) | A07 Authentication Failures | Credential Stuffing | Teils |
 | [09](docs/scenarios/09-reset-token.de.md) | A07 Authentication Failures | Ratbarer Passwort-Reset-Token | Nein |
+| [10](docs/scenarios/10-security-logging-alerting.de.md) | A09 Security Logging & Alerting Failures | Angriffe, die niemand bemerkt (kein eigenes Exploit-Skript, siehe 06 und 08) | Teils |
 
 Die Abdeckungsspalte ist nur eine begründete Schätzung; an diese Demo ist keine
 WAF angeschlossen, daher sollte jede Bewertung an der tatsächlich eingesetzten
