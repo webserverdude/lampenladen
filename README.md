@@ -13,6 +13,49 @@ WAF and bot protection can mitigate them, and where they cannot.
 — see [Scenarios](#scenarios). Each is always vulnerable by design; the fix is
 described in its documentation, not implemented.
 
+## Architecture
+
+- **gateway** (nginx): the only published port. Enforces the ACL.
+- **app** (Flask, Vue 3, SQLite): on internal networks only. Cannot reach the VM, the local
+  network, cloud metadata addresses or the internet.
+- **mock-internal**: supplier images and the only target SSRF can reach. Holds
+  fake data.
+
+```mermaid
+flowchart LR
+    client(["Client"])
+    waf(["WAF, listed in the ACL<br/>(optional, not included)<br/>terminates TLS"])
+    listed(["Client listed<br/>in the ACL"])
+    unlisted(["Client not listed<br/>in the ACL"])
+
+    subgraph vm["VM with rootless Docker"]
+        entry{{"LISTEN_ADDR:LISTEN_PORT<br/>127.0.0.1 or private IP<br/><b>ACL check</b> (if enabled)<br/>on the real connection address"}}
+        gateway["<b>Container: gateway</b><br/>nginx, enforces the ACL"]
+        app["<b>Container: app</b><br/>Flask, Vue 3, SQLite"]
+        mock["<b>Container: mock-internal</b><br/>fake data, SSRF target"]
+    end
+
+    outside["VM host, local network,<br/>cloud metadata, internet"]
+
+    client -->|HTTPS| waf
+    waf -->|"allowed"| entry
+    listed -->|"allowed"| entry
+    unlisted -.-x|"blocked by ACL (403)"| entry
+    entry -->|"allowed only<br/>(edge network)"| gateway
+    gateway -->|"front network<br/>(isolated)"| app
+    app -->|"back network<br/>(isolated)"| mock
+    gateway -.-x|"no shared network"| mock
+    app -.-x|blocked| outside
+    mock -.-x|blocked| outside
+
+    classDef container fill:#dbeafe,stroke:#1d4ed8,stroke-width:3px,color:#111827
+    class gateway,app,mock container
+    style waf stroke-dasharray: 5 5
+    linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
+```
+
+For how the app container works internally, see [the app container](docs/app-container.en.md).
+
 ## Requirements
 
 - A dedicated **Ubuntu 26.04 VM**, kept off the public internet. The shop is
@@ -173,49 +216,6 @@ purpose:
 
 The shop itself does not enforce the spec, so all exploits still work when it is
 accessed directly.
-
-## Architecture
-
-- **gateway** (nginx): the only published port. Enforces the ACL.
-- **app** (Flask, Vue 3, SQLite): on internal networks only. Cannot reach the VM, the local
-  network, cloud metadata addresses or the internet.
-- **mock-internal**: supplier images and the only target SSRF can reach. Holds
-  fake data.
-
-```mermaid
-flowchart LR
-    client(["Client"])
-    waf(["WAF, listed in the ACL<br/>(optional, not included)<br/>terminates TLS"])
-    listed(["Client listed<br/>in the ACL"])
-    unlisted(["Client not listed<br/>in the ACL"])
-
-    subgraph vm["VM with rootless Docker"]
-        entry{{"LISTEN_ADDR:LISTEN_PORT<br/>127.0.0.1 or private IP<br/><b>ACL check</b> (if enabled)<br/>on the real connection address"}}
-        gateway["<b>Container: gateway</b><br/>nginx, enforces the ACL"]
-        app["<b>Container: app</b><br/>Flask, Vue 3, SQLite"]
-        mock["<b>Container: mock-internal</b><br/>fake data, SSRF target"]
-    end
-
-    outside["VM host, local network,<br/>cloud metadata, internet"]
-
-    client -->|HTTPS| waf
-    waf -->|"allowed"| entry
-    listed -->|"allowed"| entry
-    unlisted -.-x|"blocked by ACL (403)"| entry
-    entry -->|"allowed only<br/>(edge network)"| gateway
-    gateway -->|"front network<br/>(isolated)"| app
-    app -->|"back network<br/>(isolated)"| mock
-    gateway -.-x|"no shared network"| mock
-    app -.-x|blocked| outside
-    mock -.-x|blocked| outside
-
-    classDef container fill:#dbeafe,stroke:#1d4ed8,stroke-width:3px,color:#111827
-    class gateway,app,mock container
-    style waf stroke-dasharray: 5 5
-    linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
-```
-
-For how the app container works internally, see [the app container](docs/app-container.en.md).
 
 ## License
 

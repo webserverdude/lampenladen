@@ -15,6 +15,49 @@ wie WAF und Bot-Schutz sie abschwächen können und wo sie an Grenzen stoßen.
 dauerhaft verwundbar; die Behebung wird in seiner Dokumentation beschrieben,
 nicht umgesetzt.
 
+## Architektur
+
+- **gateway** (nginx): der einzige veröffentlichte Port. Setzt die Zugriffsliste durch.
+- **app** (Flask, Vue 3, SQLite): nur in internen Netzen. Erreicht weder die VM noch das lokale
+  Netz, Cloud-Metadaten-Adressen oder das Internet.
+- **mock-internal**: Lieferantenbilder und das einzige Ziel, das SSRF erreichen
+  kann. Enthält nur erfundene Daten.
+
+```mermaid
+flowchart LR
+    client(["Client"])
+    waf(["WAF, in der ACL eingetragen<br/>(optional, nicht enthalten)<br/>beendet TLS"])
+    listed(["Client, der in<br/>der ACL steht"])
+    unlisted(["Client, der nicht<br/>in der ACL steht"])
+
+    subgraph vm["VM mit Rootless-Docker"]
+        entry{{"LISTEN_ADDR:LISTEN_PORT<br/>127.0.0.1 oder private IP<br/><b>ACL-Prüfung</b> (falls aktiviert)<br/>der echten Verbindungsadresse"}}
+        gateway["<b>Container: gateway</b><br/>nginx, setzt die ACL durch"]
+        app["<b>Container: app</b><br/>Flask, Vue 3, SQLite"]
+        mock["<b>Container: mock-internal</b><br/>erfundene Daten, SSRF-Ziel"]
+    end
+
+    outside["VM-Host, lokales Netz,<br/>Cloud-Metadaten, Internet"]
+
+    client -->|HTTPS| waf
+    waf -->|"erlaubt"| entry
+    listed -->|"erlaubt"| entry
+    unlisted -.-x|"durch ACL blockiert (403)"| entry
+    entry -->|"nur Erlaubte<br/>(Netz edge)"| gateway
+    gateway -->|"Netz front<br/>(isoliert)"| app
+    app -->|"Netz back<br/>(isoliert)"| mock
+    gateway -.-x|"kein gemeinsames Netz"| mock
+    app -.-x|blockiert| outside
+    mock -.-x|blockiert| outside
+
+    classDef container fill:#dbeafe,stroke:#1d4ed8,stroke-width:3px,color:#111827
+    class gateway,app,mock container
+    style waf stroke-dasharray: 5 5
+    linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
+```
+
+Wie der Container app intern arbeitet, steht unter [Im Inneren des Containers app](docs/app-container.de.md).
+
 ## Voraussetzungen
 
 - Eine dedizierte **Ubuntu-26.04-VM**, fern vom öffentlichen Internet. Der Shop
@@ -184,49 +227,6 @@ Dinge fehlen mit Absicht:
 
 Der Shop selbst setzt die Spezifikation nicht durch. Bei direktem Zugriff
 funktionieren daher weiterhin alle Exploits.
-
-## Architektur
-
-- **gateway** (nginx): der einzige veröffentlichte Port. Setzt die Zugriffsliste durch.
-- **app** (Flask, Vue 3, SQLite): nur in internen Netzen. Erreicht weder die VM noch das lokale
-  Netz, Cloud-Metadaten-Adressen oder das Internet.
-- **mock-internal**: Lieferantenbilder und das einzige Ziel, das SSRF erreichen
-  kann. Enthält nur erfundene Daten.
-
-```mermaid
-flowchart LR
-    client(["Client"])
-    waf(["WAF, in der ACL eingetragen<br/>(optional, nicht enthalten)<br/>beendet TLS"])
-    listed(["Client, der in<br/>der ACL steht"])
-    unlisted(["Client, der nicht<br/>in der ACL steht"])
-
-    subgraph vm["VM mit Rootless-Docker"]
-        entry{{"LISTEN_ADDR:LISTEN_PORT<br/>127.0.0.1 oder private IP<br/><b>ACL-Prüfung</b> (falls aktiviert)<br/>der echten Verbindungsadresse"}}
-        gateway["<b>Container: gateway</b><br/>nginx, setzt die ACL durch"]
-        app["<b>Container: app</b><br/>Flask, Vue 3, SQLite"]
-        mock["<b>Container: mock-internal</b><br/>erfundene Daten, SSRF-Ziel"]
-    end
-
-    outside["VM-Host, lokales Netz,<br/>Cloud-Metadaten, Internet"]
-
-    client -->|HTTPS| waf
-    waf -->|"erlaubt"| entry
-    listed -->|"erlaubt"| entry
-    unlisted -.-x|"durch ACL blockiert (403)"| entry
-    entry -->|"nur Erlaubte<br/>(Netz edge)"| gateway
-    gateway -->|"Netz front<br/>(isoliert)"| app
-    app -->|"Netz back<br/>(isoliert)"| mock
-    gateway -.-x|"kein gemeinsames Netz"| mock
-    app -.-x|blockiert| outside
-    mock -.-x|blockiert| outside
-
-    classDef container fill:#dbeafe,stroke:#1d4ed8,stroke-width:3px,color:#111827
-    class gateway,app,mock container
-    style waf stroke-dasharray: 5 5
-    linkStyle 3,7,8,9 stroke:#dc2626,stroke-width:2px,color:#dc2626
-```
-
-Wie der Container app intern arbeitet, steht unter [Im Inneren des Containers app](docs/app-container.de.md).
 
 ## Lizenz
 
