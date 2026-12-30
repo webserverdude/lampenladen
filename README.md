@@ -13,6 +13,17 @@ WAF and bot protection can mitigate them, and where they cannot.
 — see [Scenarios](#scenarios). Each is always vulnerable by design; the fix is
 described in its documentation, not implemented.
 
+- [Architecture](#architecture)
+- [Requirements](#requirements)
+- [Rootless Docker setup](#rootless-docker-setup)
+- [Network settings (`.env`)](#network-settings-env)
+- [Usage](#usage)
+- [Demo accounts](#demo-accounts)
+- [API specification (OpenAPI)](#api-specification-openapi)
+- [Scenarios](#scenarios)
+- [Postman](#postman)
+- [License](#license)
+
 ## Architecture
 
 - **gateway** (nginx): the only published port. Enforces the ACL.
@@ -82,6 +93,35 @@ The script is safe to run again: it skips finished steps.
 
 To install by hand instead, see [Manual setup](docs/manual-setup.en.md).
 
+## Network settings (`.env`)
+
+The shop needs to know the address it listens on. Once an ACL or a WAF is in
+front of it, it also needs to know which addresses to allow or trust, so that
+access control and the client addresses in the log are correct.
+
+- `LISTEN_ADDR`: `127.0.0.1` (default) or the private RFC1918 address of the VM,
+  which a WAF uses as its origin server. Anything else is rejected.
+- `LISTEN_PORT`: 1024 or higher.
+- `ACL_ENABLED`, `ACL_ALLOW`: optional access control list, off by default. It
+  checks the real connection address, never a header. The VM itself is always
+  allowed. Behind a WAF, list the address of the WAF.
+- `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` counts only for connections from these
+  addresses. Without it, all visitors behind a WAF look like one client.
+
+To serve the shop on the local network without an SSH tunnel, set in `.env`:
+
+```
+LISTEN_ADDR=<the VM's own private IP>    # e.g. its 10.x / 172.16-31.x / 192.168.x address
+ACL_ENABLED=true                         # with no WAF in front, keep the ACL on
+ACL_ALLOW=198.51.100.0/24                # hosts allowed to connect; the VM is always allowed
+```
+
+Then `./lampenladen up` and open `http://<the VM's own private IP>:8080/` from an
+allowed host. With `LISTEN_ADDR` not on loopback and the ACL off, startup prints
+a clear warning.
+
+The shop speaks plain HTTP; the WAF terminates TLS.
+
 ## Usage
 
 ```
@@ -108,6 +148,26 @@ All people and data are fictitious. The passwords are public and deliberately we
 
 `WELCOME-DEMO` gives a 10% discount. Payment is simulated; the shop never asks
 for card details.
+
+## API specification (OpenAPI)
+
+The API is described in OpenAPI 3.0.3 in
+[`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
+A running shop also serves it at `/static/openapi.json`. You can import the file
+into a WAF that supports OpenAPI. It covers only paths below `/api/`, so do not
+let the WAF block the frontend (`/` and `/static/`) as unknown.
+
+The spec describes the intended API, not the flaws. Two things are left out on
+purpose:
+
+- `GET /api/debug` ([scenario 05](docs/scenarios/05-security-misconfiguration.en.md)),
+  which makes it an undocumented "shadow" endpoint.
+- `price_cents` in the cart items of a request
+  ([scenario 07](docs/scenarios/07-price-manipulation.en.md)). Request bodies
+  allow no additional fields.
+
+The shop itself does not enforce the spec, so all exploits still work when it is
+accessed directly.
 
 ## Scenarios
 
@@ -171,51 +231,6 @@ newman run postman/lampenladen-exploits.postman_collection.json \
 
 Use these only for authorized testing against your own demo instance, never
 against systems you do not own.
-
-## Network settings (`.env`)
-
-- `LISTEN_ADDR`: `127.0.0.1` (default) or the private RFC1918 address of the VM,
-  which a WAF uses as its origin server. Anything else is rejected.
-- `LISTEN_PORT`: 1024 or higher.
-- `ACL_ENABLED`, `ACL_ALLOW`: optional access control list, off by default. It
-  checks the real connection address, never a header. The VM itself is always
-  allowed. Behind a WAF, list the address of the WAF.
-- `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` counts only for connections from these
-  addresses. Without it, all visitors behind a WAF look like one client.
-
-To serve the shop on the local network without an SSH tunnel, set in `.env`:
-
-```
-LISTEN_ADDR=<the VM's own private IP>    # e.g. its 10.x / 172.16-31.x / 192.168.x address
-ACL_ENABLED=true                         # with no WAF in front, keep the ACL on
-ACL_ALLOW=198.51.100.0/24                # hosts allowed to connect; the VM is always allowed
-```
-
-Then `./lampenladen up` and open `http://<the VM's own private IP>:8080/` from an
-allowed host. With `LISTEN_ADDR` not on loopback and the ACL off, startup prints
-a clear warning.
-
-The shop speaks plain HTTP; the WAF terminates TLS.
-
-## API specification (OpenAPI)
-
-The API is described in OpenAPI 3.0.3 in
-[`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
-A running shop also serves it at `/static/openapi.json`. You can import the file
-into a WAF that supports OpenAPI. It covers only paths below `/api/`, so do not
-let the WAF block the frontend (`/` and `/static/`) as unknown.
-
-The spec describes the intended API, not the flaws. Two things are left out on
-purpose:
-
-- `GET /api/debug` ([scenario 05](docs/scenarios/05-security-misconfiguration.en.md)),
-  which makes it an undocumented "shadow" endpoint.
-- `price_cents` in the cart items of a request
-  ([scenario 07](docs/scenarios/07-price-manipulation.en.md)). Request bodies
-  allow no additional fields.
-
-The shop itself does not enforce the spec, so all exploits still work when it is
-accessed directly.
 
 ## License
 

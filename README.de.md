@@ -15,6 +15,17 @@ wie WAF und Bot-Schutz sie abschwächen können und wo sie an Grenzen stoßen.
 dauerhaft verwundbar; die Behebung wird in seiner Dokumentation beschrieben,
 nicht umgesetzt.
 
+- [Architektur](#architektur)
+- [Voraussetzungen](#voraussetzungen)
+- [Rootless-Docker einrichten](#rootless-docker-einrichten)
+- [Netzwerkeinstellungen (`.env`)](#netzwerkeinstellungen-env)
+- [Bedienung](#bedienung)
+- [Demo-Konten](#demo-konten)
+- [API-Spezifikation (OpenAPI)](#api-spezifikation-openapi)
+- [Szenarien](#szenarien)
+- [Postman](#postman)
+- [Lizenz](#lizenz)
+
 ## Architektur
 
 - **gateway** (nginx): der einzige veröffentlichte Port. Setzt die Zugriffsliste durch.
@@ -86,6 +97,37 @@ Das Skript kann gefahrlos erneut ausgeführt werden: Es überspringt erledigte S
 
 Zur Installation von Hand siehe [Manuelle Einrichtung](docs/manual-setup.de.md).
 
+## Netzwerkeinstellungen (`.env`)
+
+Der Shop muss wissen, auf welcher Adresse er lauscht. Sobald eine ACL oder eine
+WAF davor aktiv ist, muss er auch wissen, welche Adressen zugelassen oder
+vertrauenswürdig sind, damit die Zugriffskontrolle und die Client-Adressen im
+Protokoll stimmen.
+
+- `LISTEN_ADDR`: `127.0.0.1` (Standard) oder die private RFC1918-Adresse der VM,
+  die eine WAF als Origin-Server verwendet. Alles andere wird abgelehnt.
+- `LISTEN_PORT`: 1024 oder höher.
+- `ACL_ENABLED`, `ACL_ALLOW`: optionale Zugriffsliste, standardmäßig aus. Sie
+  prüft die echte Verbindungsadresse, niemals einen Header. Die VM selbst ist
+  immer zugelassen. Hinter einer WAF deren Adresse eintragen.
+- `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` zählt nur bei Verbindungen von diesen
+  Adressen. Ohne diese Angabe wirken alle Besucher hinter einer WAF wie ein
+  einziger Client.
+
+Um den Shop ohne SSH-Tunnel im lokalen Netz anzubieten, in `.env` setzen:
+
+```
+LISTEN_ADDR=<die private IP der VM>      # z. B. ihre 10.x- / 172.16-31.x- / 192.168.x-Adresse
+ACL_ENABLED=true                         # ohne WAF davor die ACL anlassen
+ACL_ALLOW=198.51.100.0/24                # zugelassene Hosts; die VM ist immer erlaubt
+```
+
+Dann `./lampenladen up` und `http://<die private IP der VM>:8080/` von einem
+zugelassenen Host öffnen. Ist `LISTEN_ADDR` nicht Loopback und die ACL aus,
+zeigt der Start eine deutliche Warnung.
+
+Der Shop spricht unverschlüsseltes HTTP; TLS endet an der WAF.
+
 ## Bedienung
 
 ```
@@ -114,6 +156,27 @@ absichtlich schwach.
 
 `WELCOME-DEMO` gibt 10 % Rabatt. Die Zahlung ist simuliert; der Shop fragt nie
 nach Kartendaten.
+
+## API-Spezifikation (OpenAPI)
+
+Die API ist in OpenAPI 3.0.3 beschrieben, in
+[`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
+Ein laufender Shop liefert die Datei auch unter `/static/openapi.json` aus. Sie
+lässt sich in eine WAF importieren, die OpenAPI unterstützt. Sie umfasst nur Pfade
+unter `/api/`; die WAF darf das Frontend (`/` und `/static/`) also nicht als
+unbekannt blocken.
+
+Die Spezifikation beschreibt die beabsichtigte API, nicht die Schwachstellen. Zwei
+Dinge fehlen mit Absicht:
+
+- `GET /api/debug` ([Szenario 05](docs/scenarios/05-security-misconfiguration.de.md)),
+  das dadurch ein undokumentierter „Shadow“-Endpunkt ist.
+- `price_cents` in den Warenkorbpositionen einer Anfrage
+  ([Szenario 07](docs/scenarios/07-price-manipulation.de.md)). Anfragen erlauben
+  keine zusätzlichen Felder.
+
+Der Shop selbst setzt die Spezifikation nicht durch. Bei direktem Zugriff
+funktionieren daher weiterhin alle Exploits.
 
 ## Szenarien
 
@@ -180,53 +243,6 @@ newman run postman/lampenladen-exploits.postman_collection.json \
 
 Nur für autorisierte Tests gegen die eigene Demo-Instanz verwenden, niemals
 gegen Systeme, die einem nicht gehören.
-
-## Netzwerkeinstellungen (`.env`)
-
-- `LISTEN_ADDR`: `127.0.0.1` (Standard) oder die private RFC1918-Adresse der VM,
-  die eine WAF als Origin-Server verwendet. Alles andere wird abgelehnt.
-- `LISTEN_PORT`: 1024 oder höher.
-- `ACL_ENABLED`, `ACL_ALLOW`: optionale Zugriffsliste, standardmäßig aus. Sie
-  prüft die echte Verbindungsadresse, niemals einen Header. Die VM selbst ist
-  immer zugelassen. Hinter einer WAF deren Adresse eintragen.
-- `TRUSTED_WAF_ADDRS`: `X-Forwarded-For` zählt nur bei Verbindungen von diesen
-  Adressen. Ohne diese Angabe wirken alle Besucher hinter einer WAF wie ein
-  einziger Client.
-
-Um den Shop ohne SSH-Tunnel im lokalen Netz anzubieten, in `.env` setzen:
-
-```
-LISTEN_ADDR=<die private IP der VM>      # z. B. ihre 10.x- / 172.16-31.x- / 192.168.x-Adresse
-ACL_ENABLED=true                         # ohne WAF davor die ACL anlassen
-ACL_ALLOW=198.51.100.0/24                # zugelassene Hosts; die VM ist immer erlaubt
-```
-
-Dann `./lampenladen up` und `http://<die private IP der VM>:8080/` von einem
-zugelassenen Host öffnen. Ist `LISTEN_ADDR` nicht Loopback und die ACL aus,
-zeigt der Start eine deutliche Warnung.
-
-Der Shop spricht unverschlüsseltes HTTP; TLS endet an der WAF.
-
-## API-Spezifikation (OpenAPI)
-
-Die API ist in OpenAPI 3.0.3 beschrieben, in
-[`app/lampenladen_app/static/openapi.json`](app/lampenladen_app/static/openapi.json).
-Ein laufender Shop liefert die Datei auch unter `/static/openapi.json` aus. Sie
-lässt sich in eine WAF importieren, die OpenAPI unterstützt. Sie umfasst nur Pfade
-unter `/api/`; die WAF darf das Frontend (`/` und `/static/`) also nicht als
-unbekannt blocken.
-
-Die Spezifikation beschreibt die beabsichtigte API, nicht die Schwachstellen. Zwei
-Dinge fehlen mit Absicht:
-
-- `GET /api/debug` ([Szenario 05](docs/scenarios/05-security-misconfiguration.de.md)),
-  das dadurch ein undokumentierter „Shadow“-Endpunkt ist.
-- `price_cents` in den Warenkorbpositionen einer Anfrage
-  ([Szenario 07](docs/scenarios/07-price-manipulation.de.md)). Anfragen erlauben
-  keine zusätzlichen Felder.
-
-Der Shop selbst setzt die Spezifikation nicht durch. Bei direktem Zugriff
-funktionieren daher weiterhin alle Exploits.
 
 ## Lizenz
 
