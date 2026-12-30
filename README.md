@@ -17,6 +17,7 @@ described in its documentation, not implemented.
 
 - A dedicated **Ubuntu 26.04 VM**, kept off the public internet. The shop is
   intentionally vulnerable, so never expose it beyond a trusted network.
+- Recommended VM size: 4 vCPUs, 4 GB of memory and 25 GB of disk, see [VM requirements](docs/vm-requirements.en.md).
 - A normal user with `sudo` rights, logged in directly (console or SSH, not `su`).
 - `git`, to clone this repository: `sudo apt-get install git`
 - **Python 3** (already present on Ubuntu) for the `./lampenladen` control script.

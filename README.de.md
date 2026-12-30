@@ -20,6 +20,7 @@ nicht umgesetzt.
 - Eine dedizierte **Ubuntu-26.04-VM**, fern vom öffentlichen Internet. Der Shop
   ist absichtlich verwundbar, also niemals über ein vertrauenswürdiges Netz
   hinaus erreichbar machen.
+- Empfohlene VM-Größe: 4 vCPUs, 4 GB Arbeitsspeicher und 25 GB Festplatte, siehe [Anforderungen an die VM](docs/vm-requirements.de.md).
 - Ein normaler Benutzer mit `sudo`-Rechten, direkt angemeldet (Konsole oder SSH,
   nicht über `su`).
 - `git` zum Klonen dieses Repositorys: `sudo apt-get install git`
