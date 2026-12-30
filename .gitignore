@@ -3,6 +3,7 @@
 !.env.example
 *.db
 *.sqlite*
+*.log
 __pycache__/
 *.pyc
 .venv/
